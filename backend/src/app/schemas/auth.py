@@ -38,5 +38,5 @@ class UserRead(CamelModel):
     phone: str
     city: str
     role: str
-    seller_number: int | None
+    seller_number: int = Field(validation_alias="id")
     tnc_accepted_at: datetime

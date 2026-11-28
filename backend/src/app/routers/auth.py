@@ -40,7 +40,7 @@ AppSettings = Annotated[Settings, Depends(get_settings)]
 def register(data: RegisterRequest, db: Db, settings: AppSettings) -> RegisterResponse:
     email = data.email.strip().lower()
 
-    # one registration at a time, or two can both pass MAX_USERS or share a seller number
+    # held until commit so two registrations can't both pass the seller cap
     db.execute(text("SELECT pg_advisory_xact_lock(1)"))
 
     if db.scalar(select(User.id).where(func.lower(User.email) == email)):
@@ -50,22 +50,21 @@ def register(data: RegisterRequest, db: Db, settings: AppSettings) -> RegisterRe
     if seller_count >= settings.max_users:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "keine Plätze mehr frei")
 
-    seller_number = (db.scalar(select(func.max(User.seller_number))) or 0) + 1
-    nickname = f"{secrets.choice(NICKNAME_WORDS)}{seller_number}"
-
-    db.add(
-        User(
-            email=email,
-            username=nickname,
-            password_hash=hash_password(data.password),
-            firstname=data.firstname.strip(),
-            lastname=data.lastname.strip(),
-            phone=data.phone.strip(),
-            city=data.city.strip(),
-            tnc_accepted_at=datetime.now(UTC),
-            seller_number=seller_number,
-        )
+    # nickname needs the id, which postgres assigns on insert
+    user = User(
+        email=email,
+        username=secrets.token_hex(16),
+        password_hash=hash_password(data.password),
+        firstname=data.firstname.strip(),
+        lastname=data.lastname.strip(),
+        phone=data.phone.strip(),
+        city=data.city.strip(),
+        tnc_accepted_at=datetime.now(UTC),
     )
+    db.add(user)
+    db.flush()
+    nickname = f"{secrets.choice(NICKNAME_WORDS)}{user.id}"
+    user.username = nickname
     db.commit()
     return RegisterResponse(nickname=nickname)
 

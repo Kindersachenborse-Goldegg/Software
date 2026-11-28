@@ -21,7 +21,6 @@ class User(Base):
     role: Mapped[str] = mapped_column(
         String(20), default="seller", server_default="seller"
     )
-    seller_number: Mapped[int | None] = mapped_column(unique=True)
 
     lists: Mapped[list["List"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
