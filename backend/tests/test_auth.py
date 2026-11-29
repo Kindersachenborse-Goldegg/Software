@@ -12,7 +12,6 @@ from app.core.database import engine, get_db
 from app.core.deps import AdminUser
 from app.main import app
 from app.models import User
-from app.routers.auth import NICKNAME_WORDS
 
 # AdminUser has no route on the app, so the 403 check uses its own app
 admin_app = FastAPI()
@@ -68,7 +67,7 @@ def test_register_returns_nickname_with_seller_number(client: TestClient, db: Se
     assert response.status_code == 201
     nickname = response.json()["nickname"]
     user = db.scalar(select(User).where(User.username == nickname))
-    assert nickname.removesuffix(str(user.id)) in NICKNAME_WORDS
+    assert nickname.removesuffix(str(user.id)) in get_settings().nickname_words
     assert user.password_hash != "geheim123"
     assert user.tnc_accepted_at is not None
 
@@ -127,6 +126,17 @@ def test_register_when_full_is_403(client: TestClient, db: Session):
     assert second.status_code == 403
 
 
+def test_register_uses_configured_nickname_words(client: TestClient, db: Session):
+    custom = get_settings().model_copy(update={"nickname_words": ["Quark"]})
+    app.dependency_overrides[get_settings] = lambda: custom
+
+    response = client.post("/api/register", json=register_payload())
+
+    assert response.status_code == 201
+    user = db.scalar(select(User).where(User.email == "anna@example.com"))
+    assert response.json()["nickname"] == f"Quark{user.id}"
+
+
 def test_admins_do_not_count_toward_max_users(client: TestClient, db: Session):
     sellers = db.scalar(select(func.count()).where(User.role == "seller"))
     db.add(
@@ -156,7 +166,10 @@ def test_admins_do_not_count_toward_max_users(client: TestClient, db: Session):
 
     assert first.status_code == 201
     seller = db.scalar(select(User).where(User.email == "limit-seller@example.com"))
-    assert first.json()["nickname"].removesuffix(str(seller.id)) in NICKNAME_WORDS
+    assert (
+        first.json()["nickname"].removesuffix(str(seller.id))
+        in get_settings().nickname_words
+    )
     assert second.status_code == 403
 
 

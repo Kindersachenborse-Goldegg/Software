@@ -26,12 +26,6 @@ from app.schemas.auth import (
 
 router = APIRouter(tags=["auth"])
 
-NICKNAME_WORDS = [
-    "Apfel", "Birne", "Kirsche", "Traube", "Pflaume", "Banane", "Zitrone", "Melone",
-    "Erdbeere", "Himbeere", "Igel", "Fuchs", "Dachs", "Eule", "Biber", "Hase",
-    "Reh", "Otter", "Spatz", "Marder",
-]  # fmt: skip
-
 Db = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
 
@@ -63,7 +57,7 @@ def register(data: RegisterRequest, db: Db, settings: AppSettings) -> RegisterRe
     )
     db.add(user)
     db.flush()
-    nickname = f"{secrets.choice(NICKNAME_WORDS)}{user.id}"
+    nickname = f"{secrets.choice(settings.nickname_words)}{user.id}"
     user.username = nickname
     db.commit()
     return RegisterResponse(nickname=nickname)
