@@ -184,19 +184,19 @@ users = [
 
 lists = [ListModel(id=0, userId=0, name="Apfel 1", maxItemCount=60, items=[]),
         ListModel(id=1, userId=0, name="Apfel 2", maxItemCount=3, items=[
-            ItemModel(name="T-Shirt", size="Umstand", price=5, barcode=123456789124, positionInList=6, deleted=False, imported=False),
-            ItemModel(name="Hose", size="30/32", price=5, barcode=123456789125, positionInList=2, deleted=False, imported=False),
-            ItemModel(name="T-Shirt", size=None, price=5, barcode=123456789126, positionInList=3, deleted=False, imported=False),
-            ItemModel(name="T-Shirt", size=None, price=5, barcode=123456789127, positionInList=4, deleted=True, imported=False),
-            ItemModel(name="T-Shirt", size=None, price=5, barcode=123456789128, positionInList=5, deleted=False, imported=False),
-            ItemModel(name="First", size=None, price=5, barcode=123456789129, positionInList=1, deleted=False, imported=False),
-            ItemModel(name="T-Shirt", size=None, price=5, barcode=123456789121, positionInList=7, deleted=False, imported=False),
-            ItemModel(name="T-Shirt", size=None, price=500, barcode=123456789122, positionInList=8, deleted=False, imported=False),
-            ItemModel(name="Buch 'Die Zauberfee'", size="Taschenbuch", price=5, barcode=123456789123, positionInList=9, deleted=False, imported=False),
-            ItemModel(name="T-Shirt", size=None, price=5, barcode=123456789120, positionInList=10, deleted=True, imported=False),
+            ItemModel(name="T-Shirt", size="Umstand", price=5, barcode=1234567891231, positionInList=6, deleted=False, imported=False),
+            ItemModel(name="Hose", size="30/32", price=5, barcode=1234567891248, positionInList=2, deleted=False, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=5, barcode=1234567891255, positionInList=3, deleted=False, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=5, barcode=9991234567891200, positionInList=4, deleted=True, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=5, barcode=1234567891262, positionInList=5, deleted=False, imported=False),
+            ItemModel(name="First", size=None, price=5, barcode=1234567891279, positionInList=1, deleted=False, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=5, barcode=1234567891286, positionInList=7, deleted=False, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=500, barcode=1234567891293, positionInList=8, deleted=False, imported=False),
+            ItemModel(name="Buch 'Die Zauberfee'", size="Taschenbuch", price=5, barcode=1234567891224, positionInList=9, deleted=False, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=5, barcode=1234567891217, positionInList=10, deleted=True, imported=False),
         ]),
         ListModel(id=2, userId=0, name="Schneewittchen 3", maxItemCount=1, items=[
-            ItemModel(name="T-Shirt", size="S", price=5, barcode=123456789130, positionInList=1, deleted=False, imported=False)
+            ItemModel(name="T-Shirt", size="S", price=5, barcode=1234567891200, positionInList=1, deleted=False, imported=False)
         ])]
 
 @app.get("/api/list")

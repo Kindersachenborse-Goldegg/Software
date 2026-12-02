@@ -1,9 +1,9 @@
 import { Component, inject, signal } from '@angular/core';
-import { form, FormRoot, required } from '@angular/forms/signals';
+import { form, FormRoot, required, submit } from '@angular/forms/signals';
 import { ArticleCard } from '../../../components/article-card/article-card';
 import { ErrorList } from '../../../components/error-list/error-list';
+import { BarcodeInput } from '../../../components/form/barcode-input/barcode-input';
 import { Button } from '../../../components/form/button/button';
-import { NumberInput } from '../../../components/form/text-input/text-input';
 import { LoadingSpinner } from '../../../components/loading-spinner/loading-spinner';
 import { InternalItemModel } from '../../../models';
 import { getError, Resource } from '../../../services/api-service';
@@ -12,7 +12,7 @@ import { SoundService } from '../../../services/sound-service';
 
 @Component({
   selector: 'internal-import-page',
-  imports: [NumberInput, FormRoot, Button, ErrorList, LoadingSpinner, ArticleCard],
+  imports: [FormRoot, Button, ErrorList, LoadingSpinner, ArticleCard, BarcodeInput],
   templateUrl: './internal-import-page.html',
   styleUrl: './internal-import-page.css',
 })
@@ -58,5 +58,10 @@ export class InternalImportPage {
       }
     }
   })
+
+  submit() {
+    submit(this.form);
+    //this.form().reset({ barcode: NaN })
+  }
 
 }

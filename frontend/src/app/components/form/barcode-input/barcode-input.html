@@ -1,0 +1,13 @@
+<label [htmlFor]="inputId()">{{ label() }}</label>
+<div class="input-wrapper">
+    <input [class.hidden]="isOpenView()" [id]="inputId()" [type]="type()" [placeholder]="placeholder()"
+        [formField]="formField2()" [autofocus]="autofocus()" #input>
+    <button type="button" (click)="toggleVisibility()"></button>
+
+    @if(isOpenView()) {
+    <div id="scan" style="width: 100vw;"></div>
+    }
+</div>
+@if(showErrorList() && formField2()().touched()) {
+<error-list [form]="formField2()" />
+}

@@ -1,6 +1,6 @@
 <form [formRoot]="form" class="form">
-    <number-input label="Barcode" inputId="barcode" autocomplete="off" [formField2]="form.barcode"
-        [autofocus]="true"></number-input>
+    <barcode-input label="Barcode" inputId="barcode" autocomplete="off" [formField2]="form.barcode" [autofocus]="true"
+        (submit)="submit()"></barcode-input>
     <error-list [form]="form" />
     <custom-button class="success">
         <spinner [resource]="resource()" /> Import
