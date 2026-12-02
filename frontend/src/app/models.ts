@@ -32,6 +32,27 @@ export interface ModifyItemModel {
     deleted: boolean
 }
 
+export interface ImportItemModel {
+    barcode: number
+}
+
+export interface InternalItemModel {
+    name: string
+    size: string // or empty
+    price: number
+    deleted: boolean
+    barcode: number
+    positionInList: number
+    list: {
+        name: string,
+        id: number,
+        itemCount: number,
+        importedCount: number,
+        maxItemCount: number,
+        user: UserRead
+    }
+}
+
 // AUTH
 export interface LoginModel {
     username: string,
@@ -40,6 +61,18 @@ export interface LoginModel {
 
 export interface TokenResponseModel {
     token: string
+}
+
+export interface UserRead {
+    id: number
+    email: string
+    nickname: string
+    firstname: string
+    lastname: string
+    phone: string
+    city: string
+    role: "seller" | "internal"
+    tnc_accepted_at: Date
 }
 
 // USER

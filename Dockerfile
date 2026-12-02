@@ -32,8 +32,6 @@ COPY backend .
 
 RUN uv sync
 
-
-
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=builder app/dist/frontend/browser /www
 RUN chown -R www:www /www
@@ -42,4 +40,4 @@ EXPOSE 80
 EXPOSE 443
 
 
-CMD nginx && uv run uvicorn src.app.main:app --host 0.0.0.0 --port 8000
+CMD nginx && uv run alembic upgrade head && uv run uvicorn src.app.main:app --host 0.0.0.0 --port 8000

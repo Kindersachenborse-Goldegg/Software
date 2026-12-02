@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { InternalImportPage } from './pages/internal/internal-import-page/internal-import-page';
 import { LoginPage } from './pages/login-page/login-page';
 import { PublicBase } from './pages/public/public-base/public-base';
 import { PublicHomePage } from './pages/public/public-home-page/public-home-page';
@@ -34,7 +35,19 @@ export const routes: Routes = [
             },
             {
                 path: "",
+                pathMatch: "full",
                 component: PublicHomePage
+            }
+        ]
+    },
+
+    {
+        path: "internal",
+        component: PublicBase, //TODO change
+        children: [
+            {
+                path: "",
+                component: InternalImportPage
             }
         ]
     },

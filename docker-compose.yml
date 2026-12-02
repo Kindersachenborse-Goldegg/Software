@@ -15,6 +15,12 @@ services:
 
     environment:
       - DATABASE_URL=postgresql+psycopg://ksb:ksb@db:5432/ksb
+      - MAX_USERS=120
+      - MAX_LISTS_PER_SELLER=1
+      - MAX_ITEMS_PER_LIST=60
+      - SECRET_KEY=${SECRET_KEY}
+      - ACCESS_TOKEN_EXPIRE_MINUTES=480
+
   
     ports:
       - "8080:80"

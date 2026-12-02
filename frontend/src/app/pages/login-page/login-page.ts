@@ -1,4 +1,4 @@
-import { Component, inject, signal, WritableSignal } from '@angular/core';
+import { Component, inject, OnInit, signal, WritableSignal } from '@angular/core';
 import { form, FormRoot, required } from '@angular/forms/signals';
 import { Router, RouterModule } from '@angular/router';
 import { ErrorList } from '../../components/error-list/error-list';
@@ -16,15 +16,27 @@ import { AuthService } from '../../services/auth-service';
   templateUrl: './login-page.html',
   styleUrl: './login-page.css',
 })
-export class LoginPage {
+export class LoginPage implements OnInit {
   private authService = inject(AuthService);
   private router = inject(Router);
 
   public resource: WritableSignal<Resource<TokenResponseModel> | null> = signal(null)
 
   constructor() {
-    if (this.authService.getAuthToken() != null) {
-      this.router.navigate(["public"], { replaceUrl: true })
+
+  }
+
+  ngOnInit(): void {
+    if (this.authService.userData) {
+      this.authService.userData.subscribe(userData => {
+        if (userData.value) {
+          if (userData.value.role == "seller") {
+            this.router.navigate(["public"])
+          } else if (userData.value.role == "internal") {
+            this.router.navigate(["internal"])
+          }
+        }
+      })
     }
   }
 
@@ -48,7 +60,19 @@ export class LoginPage {
         if (error) return error;
 
         fieldTree().reset({ username: "", password: "" })
-        this.router.navigate(["public"])
+
+
+        this.authService.userData!.subscribe(userData => {
+          if (userData.value) {
+            if (userData.value.role == "seller") {
+              this.router.navigate(["public"])
+            } else if (userData.value.role == "internal") {
+              this.router.navigate(["internal"])
+            }
+          }
+
+        })
+
         return;
       }
     }

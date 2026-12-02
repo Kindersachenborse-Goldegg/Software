@@ -12,17 +12,17 @@ export interface ApiError {
   rawResponse: HttpErrorResponse
 }
 
-export type Resource<T> =
-  { state: "loading", error: null, value: T } |
-  { state: "error", error: ApiError, value: T } |
+export type Resource<T, U = T> =
+  { state: "loading", error: null, value: U } |
+  { state: "error", error: ApiError, value: U } |
   { state: "done", error: null, value: T }
 
 const BASE_URL = `${location.protocol}//${location.hostname}:${location.port}/api`
 
-export const getError = async <T>(resource: Observable<Resource<T>>): Promise<{ kind: 'serverError', message: string } | undefined> => {
+export const getError = async <T>(resource: Observable<Resource<T>>): Promise<{ kind: 'serverError', message: string, raw: ApiError } | undefined> => {
   const response = await lastValueFrom(resource);
   if (response.state == "error") {
-    return { kind: 'serverError', message: response.error.errorText }
+    return { kind: 'serverError', message: response.error.errorText, raw: response.error }
   }
   return undefined
 }
@@ -48,8 +48,8 @@ export class ApiService {
    */
   public errorList = signal<ApiError[]>([]);
 
-  private _observableToResource = <T>(response: Observable<HttpResponse<T>>, defaultValue: T, expectedErrorCodes: ErrorCodes = {}): Observable<Resource<T>> => {
-    const subj = new ReplaySubject<Resource<T>>(5);
+  private _observableToResource = <T, U = T>(response: Observable<HttpResponse<T>>, defaultValue: U, expectedErrorCodes: ErrorCodes = {}): Observable<Resource<T, U>> => {
+    const subj = new ReplaySubject<Resource<T, U>>(5);
 
     subj.next({ state: "loading", error: null, value: defaultValue })
 
@@ -101,12 +101,13 @@ export class ApiService {
    * get a resource of type T
    * see post in {@link ApiService}
    */
-  public get<T>(url: string, defaultValue: T, expectedErrorCodes?: ErrorCodes): Observable<Resource<T>> {
+  public get<T, U = T>(url: string, defaultValue: U, expectedErrorCodes?: ErrorCodes): Observable<Resource<T, U>> {
     const response = this.httpClient.get<T>(BASE_URL + url, {
-      observe: 'response'
+      observe: 'response',
+      cache: "no-cache"
     })
 
-    return this._observableToResource(response, defaultValue, expectedErrorCodes);
+    return this._observableToResource<T, U>(response, defaultValue, expectedErrorCodes);
   }
 
   /**
@@ -117,12 +118,13 @@ export class ApiService {
    * @param expectedErrorCodes the error-codes which might legitimately be returned for this route, all others create a popup to warn the user. Example: {404: "this item was not found"} result.error.errorText will only ever have values which are in this object or 'unknown'
    * @returns the Resource as an Observable
    */
-  public post<R, T>(url: string, defaultValue: T, body: R, expectedErrorCodes?: ErrorCodes): Observable<Resource<T>> {
+  public post<R, T, U = T>(url: string, defaultValue: U, body: R, expectedErrorCodes?: ErrorCodes): Observable<Resource<T, U>> {
     const response = this.httpClient.post<T>(BASE_URL + url, body, {
-      observe: 'response'
+      observe: 'response',
+      cache: "no-cache"
     })
 
-    return this._observableToResource(response, defaultValue, expectedErrorCodes);
+    return this._observableToResource<T, U>(response, defaultValue, expectedErrorCodes);
   }
 }
 

@@ -1,10 +1,11 @@
-from fastapi import FastAPI, HTTPException, Depends, Header, Request
+from fastapi import FastAPI, HTTPException, Depends, Header, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Annotated, Literal, Optional, List
 from asyncio import sleep
 import jwt
 import random
+from datetime import datetime
 import hashlib
 
 SECRET = "fdsjagsddrer213432t54fasd63"
@@ -56,6 +57,8 @@ class RegisterResponseModel(BaseModel):
 
 class UserModel(RegisterModel, RegisterResponseModel):
     id: int
+    role: str
+    tnc_accepted_at: datetime
 
 class PublicItemModel(BaseModel):
     name: str
@@ -65,12 +68,15 @@ class PublicItemModel(BaseModel):
     deleted: bool
     positionInList: int
 
+class ItemModel(PublicItemModel):
+    imported: bool
+
 class ListModel(BaseModel):
     id: int
     userId: int
     name: str
     maxItemCount: int
-    items: List[PublicItemModel]
+    items: List[ItemModel]
 
 class UpdateItemModel(BaseModel):
     deleted: bool
@@ -82,6 +88,26 @@ class CreateItemModel(BaseModel):
 
 class PrintListResponse(BaseModel):
     unauthenticatedUrl: str
+
+class ImportModel(BaseModel):
+    barcode: int
+
+class InternalPartialListModel(BaseModel):
+    name: str
+    id: int
+    maxItemCount: int
+    importedCount: int
+    itemCount: int
+    user: UserModel
+
+class InternalItemModel(BaseModel):
+    name: str
+    size: str | None
+    price: int
+    deleted: bool
+    barcode: int
+    positionInList: int
+    list: InternalPartialListModel
 
 def readToken(header: Annotated[str, Depends(readHeader)]) -> UserModel:
     userid = int(header.split(" ", maxsplit=1)[1])
@@ -120,7 +146,7 @@ async def register(model: RegisterModel) -> RegisterResponseModel:
                 detail="keine Plätze verfügbar"
             )
 
-    users.append(UserModel(id=len(users), nickname="Traube", email=model.email, password=model.password, firstname=model.firstname, lastname=model.lastname, phone=model.phone, city=model.city, accept_tnc=model.accept_tnc))
+    users.append(UserModel(id=len(users), nickname="Traube", email=model.email, password=model.password, firstname=model.firstname, lastname=model.lastname, phone=model.phone, city=model.city, accept_tnc=model.accept_tnc, role="seller", tnc_accepted_at=datetime.now()))
 
     return RegisterResponseModel(nickname="nick_" + model.email)
 
@@ -152,28 +178,34 @@ async def set_password(model: SetPasswordModel) -> str:
     )
 
 users = [
-    UserModel(id=0, nickname="Birne", firstname="Noah", lastname="Rottermanner", email="user", phone="1245789", city="Goldegg", password="user", accept_tnc=True)
+    UserModel(id=0, nickname="Birne", firstname="Noah", lastname="Rottermanner", email="user", phone="1245789", city="Goldegg", password="user", accept_tnc=True, role="seller", tnc_accepted_at=datetime.now()),
+    UserModel(id=1, nickname="", firstname="Admin", lastname="A", email="internal", phone="1245789", city="Goldegg", password="internal", accept_tnc=True, role="internal", tnc_accepted_at=datetime.now())
 ]
 
 lists = [ListModel(id=0, userId=0, name="Apfel 1", maxItemCount=60, items=[]),
         ListModel(id=1, userId=0, name="Apfel 2", maxItemCount=3, items=[
-            PublicItemModel(name="T-Shirt", size=None, price=5, barcode=123456789124, positionInList=6, deleted=False),
-            PublicItemModel(name="Hose", size="30/32", price=5, barcode=123456789125, positionInList=2, deleted=True),
-            PublicItemModel(name="T-Shirt", size=None, price=5, barcode=123456789126, positionInList=3, deleted=False),
-            PublicItemModel(name="T-Shirt", size=None, price=5, barcode=123456789127, positionInList=4, deleted=True),
-            PublicItemModel(name="T-Shirt", size=None, price=5, barcode=123456789128, positionInList=5, deleted=False),
-            PublicItemModel(name="First", size=None, price=5, barcode=123456789129, positionInList=1, deleted=False),
-            PublicItemModel(name="T-Shirt", size=None, price=5, barcode=123456789121, positionInList=7, deleted=False),
-            PublicItemModel(name="T-Shirt", size=None, price=500, barcode=123456789122, positionInList=8, deleted=False),
-            PublicItemModel(name="T-Shirt", size=None, price=5, barcode=123456789123, positionInList=9, deleted=False),
-            PublicItemModel(name="T-Shirt", size=None, price=5, barcode=123456789120, positionInList=10, deleted=True),
+            ItemModel(name="T-Shirt", size="Umstand", price=5, barcode=123456789124, positionInList=6, deleted=False, imported=False),
+            ItemModel(name="Hose", size="30/32", price=5, barcode=123456789125, positionInList=2, deleted=False, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=5, barcode=123456789126, positionInList=3, deleted=False, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=5, barcode=123456789127, positionInList=4, deleted=True, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=5, barcode=123456789128, positionInList=5, deleted=False, imported=False),
+            ItemModel(name="First", size=None, price=5, barcode=123456789129, positionInList=1, deleted=False, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=5, barcode=123456789121, positionInList=7, deleted=False, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=500, barcode=123456789122, positionInList=8, deleted=False, imported=False),
+            ItemModel(name="Buch 'Die Zauberfee'", size="Taschenbuch", price=5, barcode=123456789123, positionInList=9, deleted=False, imported=False),
+            ItemModel(name="T-Shirt", size=None, price=5, barcode=123456789120, positionInList=10, deleted=True, imported=False),
         ]),
         ListModel(id=2, userId=0, name="Schneewittchen 3", maxItemCount=1, items=[
-            PublicItemModel(name="T-Shirt", size="S", price=5, barcode=123456789130, positionInList=1, deleted=False)
+            ItemModel(name="T-Shirt", size="S", price=5, barcode=123456789130, positionInList=1, deleted=False, imported=False)
         ])]
 
 @app.get("/api/list")
 async def get_my_lists(user: Token) -> List[ListModel]:
+    if user.role != "seller":
+        raise HTTPException(
+                    status_code=418,
+                    detail="Huh???"
+                )
     return [x for x in lists if x.userId == user.id]
 
 @app.post("/api/list")
@@ -214,7 +246,7 @@ async def updateList(id: int, dto: CreateItemModel, user: Token) -> ListModel:
         if list.userId != user.id or list.id != id:
             continue
 
-        list.items.append(PublicItemModel(name=dto.name, size=None if dto.size == "" else dto.size, price=dto.price, barcode=random.randint(int(1e13),int(1e14-1)), positionInList=len(list.items) + 1, deleted=False))
+        list.items.append(ItemModel(name=dto.name, size=None if dto.size == "" else dto.size, price=dto.price, barcode=random.randint(int(1e13),int(1e14-1)), positionInList=len(list.items) + 1, deleted=False, imported=False))
 
         return list
 
@@ -241,3 +273,44 @@ async def printList(id: int, secret: str) -> None:
         status_code=403,
         detail="invalid secret"
     )
+
+@app.get("/api/me")
+async def getCurrentUser(user: Token) -> UserModel:
+    return user
+
+@app.post("/api/internal/import")
+async def importItem(model: ImportModel, response: Response) -> InternalItemModel:
+    importedItem = None
+    for list in lists:
+        importedCount = 0
+        itemCount = 0
+        for item in list.items:
+            if item.barcode == model.barcode:
+                importedItem = item
+            if item.imported:
+                importedCount += 1
+            if not item.deleted:
+                itemCount += 1
+        if importedItem is not None:
+            break
+
+    if importedItem:
+        item = importedItem
+        if item.imported:
+            response.status_code = 306
+        if item.deleted:
+            response.status_code = 410
+
+        if not item.imported and not item.deleted:
+            importedCount += 1
+            item.imported = True
+        
+        user = [user for user in users if user.id == list.userId][0]
+        list = InternalPartialListModel(id=list.id, name=list.name, maxItemCount=list.maxItemCount, user=user, itemCount=itemCount, importedCount=importedCount)
+        return InternalItemModel(**item.model_dump(), list=list)
+
+    raise HTTPException(
+            status_code=404,
+            detail="Artikel nicht gefunden"
+        )
+                

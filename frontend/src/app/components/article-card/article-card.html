@@ -1,0 +1,23 @@
+<main class="card">
+    <div class="item">
+        <div class="name">
+            <p>#{{ item().positionInList }}</p>
+            <p>{{ item().name }}</p>
+        </div>
+        <div class="row">
+            <p class="size">{{ item().size }}</p>
+            <p class="price">{{ item().price | currency: "EUR" : "symbol" : "1.2-2" : undefined }}</p>
+        </div>
+    </div>
+    <div class="user">
+        <div class="col">
+            <p>{{ item().list.name }}</p>
+            <p>{{ item().list.user.firstname}} {{ item().list.user.lastname}}</p>
+        </div>
+
+        <bean [class.red]="item().list.importedCount < item().list.itemCount"
+            [class.green]="item().list.importedCount >= item().list.itemCount">
+            {{ item().list.importedCount }}/{{ item().list.itemCount }}
+        </bean>
+    </div>
+</main>

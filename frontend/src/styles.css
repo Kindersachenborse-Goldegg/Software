@@ -216,6 +216,13 @@ form.form .row {
     justify-content: end;
 }
 
+.muted {
+    color: var(--bg-text-muted);
+    font-size: small;
+    margin-top: 0;
+    margin-bottom: 1rem;
+}
+
 :disabled,
 .disabled {
     cursor: not-allowed;
