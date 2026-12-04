@@ -37,6 +37,15 @@ class TokenResponse(CamelModel):
     token: str
 
 
+class ResetPasswordRequest(CamelModel):
+    email: str = Field(min_length=3, max_length=255)
+
+
+class SetPasswordRequest(CamelModel):
+    secret: str = Field(min_length=1)
+    password: str = Field(min_length=8, max_length=255)
+
+
 class UserRead(CamelModel):
     id: int
     email: str

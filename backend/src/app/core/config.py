@@ -18,6 +18,14 @@ class Settings(BaseSettings):
 
     secret_key: str = Field(min_length=32)
     access_token_expire_minutes: PositiveInt
+    password_reset_expire_minutes: PositiveInt = 120
+    public_app_url: str = "http://localhost:4200"
+
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

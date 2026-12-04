@@ -9,9 +9,12 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.deps import CurrentUser
+from app.core.mail import Mailer, get_mailer
 from app.core.security import (
     DUMMY_HASH,
     create_access_token,
+    create_password_reset_token,
+    decode_password_reset_token,
     hash_password,
     verify_password,
 )
@@ -20,6 +23,8 @@ from app.schemas.auth import (
     LoginRequest,
     RegisterRequest,
     RegisterResponse,
+    ResetPasswordRequest,
+    SetPasswordRequest,
     TokenResponse,
     UserRead,
 )
@@ -28,6 +33,7 @@ router = APIRouter(tags=["auth"])
 
 Db = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
+OutgoingMail = Annotated[Mailer, Depends(get_mailer)]
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -85,3 +91,27 @@ def login(data: LoginRequest, db: Db) -> TokenResponse:
 @router.get("/me")
 def me(user: CurrentUser) -> UserRead:
     return UserRead.model_validate(user)
+
+
+@router.post("/reset-password")
+def reset_password(data: ResetPasswordRequest, db: Db, mailer: OutgoingMail) -> str:
+    email = data.email.strip().lower()
+    user = db.scalar(select(User).where(func.lower(User.email) == email))
+    if user is not None:
+        token = create_password_reset_token(user.id)
+        link = f"{get_settings().public_app_url.rstrip('/')}/public/set-password?sec={token}"
+        mailer.send(
+            user.email, "Passwort zurücksetzen", f"Neues Passwort setzen: {link}"
+        )
+    return "OK"
+
+
+@router.post("/set-password")
+def set_password(data: SetPasswordRequest, db: Db) -> str:
+    user_id = decode_password_reset_token(data.secret)
+    user = db.get(User, user_id) if user_id is not None else None
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "secret nicht gefunden")
+    user.password_hash = hash_password(data.password)
+    db.commit()
+    return "OK"
