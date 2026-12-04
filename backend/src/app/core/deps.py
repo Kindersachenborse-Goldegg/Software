@@ -39,5 +39,23 @@ def require_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
     return user
 
 
+def require_seller(user: Annotated[User, Depends(get_current_user)]) -> User:
+    if user.role != "seller":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="nur für verkäufer"
+        )
+    return user
+
+
+def require_internal(user: Annotated[User, Depends(get_current_user)]) -> User:
+    if user.role != "internal":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="nur für mitarbeiter"
+        )
+    return user
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
 AdminUser = Annotated[User, Depends(require_admin)]
+SellerUser = Annotated[User, Depends(require_seller)]
+InternalUser = Annotated[User, Depends(require_internal)]
