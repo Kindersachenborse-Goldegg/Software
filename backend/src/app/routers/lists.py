@@ -1,6 +1,10 @@
+import hashlib
+import hmac
+from html import escape
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, selectinload
 
@@ -10,7 +14,7 @@ from app.core.deps import SellerUser
 from app.models import List
 from app.present import seller_list
 from app.schemas.list import ListUpdate
-from app.schemas.seller import SellerList
+from app.schemas.seller import PrintLink, SellerList
 
 router = APIRouter(prefix="/list", tags=["lists"])
 
@@ -93,3 +97,75 @@ def delete_list(list_id: int, user: SellerUser, db: Db) -> Response:
     db.delete(row)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def print_secret(list_id: int) -> str:
+    key = get_settings().secret_key
+    return hashlib.sha256(f"{key}{list_id}".encode()).hexdigest()
+
+
+def _secret_matches(given: str, expected: str) -> bool:
+    if len(given) != len(expected):
+        return False
+    return hmac.compare_digest(given, expected)
+
+
+def _print_html(row: List) -> str:
+    lines = []
+    for index, item in enumerate(
+        sorted(row.items, key=lambda entry: entry.id), start=1
+    ):
+        if item.deleted:
+            continue
+        lines.append(
+            "<tr>"
+            f"<td>{index}</td>"
+            f"<td>{escape(item.name)}</td>"
+            f"<td>{escape(item.size or '')}</td>"
+            f"<td>{item.price:.2f}</td>"
+            f"<td>{escape(item.barcode or '')}</td>"
+            "</tr>"
+        )
+    title = escape(row.name)
+    body = "\n".join(lines)
+    return f"""<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>{title}</title>
+<style>
+body {{ font-family: sans-serif; }}
+table {{ border-collapse: collapse; width: 100%; }}
+td, th {{ border: 1px solid #222; padding: 4px 8px; text-align: left; }}
+</style>
+</head>
+<body>
+<h1>{title}</h1>
+<table>
+<thead><tr><th>Nr</th><th>Name</th><th>Größe</th><th>Preis</th><th>Barcode</th></tr></thead>
+<tbody>
+{body}
+</tbody>
+</table>
+</body>
+</html>
+"""
+
+
+@router.post("/{list_id}/print")
+def create_print_link(list_id: int, user: SellerUser, db: Db) -> PrintLink:
+    owned_list(db, user.id, list_id)
+    secret = print_secret(list_id)
+    return PrintLink(unauthenticated_url=f"/api/list/{list_id}/print/{secret}")
+
+
+@router.get("/{list_id}/print/{secret}")
+def read_print(list_id: int, secret: str, db: Db) -> HTMLResponse:
+    row = db.scalar(
+        select(List).where(List.id == list_id).options(selectinload(List.items))
+    )
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Liste nicht gefunden")
+    if not _secret_matches(secret, print_secret(list_id)):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "ungültiger Link")
+    return HTMLResponse(_print_html(row))
