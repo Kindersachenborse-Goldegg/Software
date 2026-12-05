@@ -7,7 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.routers import auth, internal, items, lists, sales
+from app.routers import admin, auth, internal, items, lists, sales
 
 app = FastAPI(title="KSB Backend")
 
@@ -16,6 +16,7 @@ app.include_router(lists.router, prefix="/api")
 app.include_router(items.router, prefix="/api")
 app.include_router(internal.router, prefix="/api")
 app.include_router(sales.router, prefix="/api")
+app.include_router(admin.router, prefix="/api")
 
 
 @app.get("/health")

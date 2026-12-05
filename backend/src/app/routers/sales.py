@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import InternalUser
-from app.models import Item, Sale, SaleItem
+from app.models import Item, Sale, SaleItem, Voucher
 from app.schemas.sale import SaleCreate, SaleItemRead, SaleRead
 
 router = APIRouter(prefix="/internal", tags=["checkout"])
@@ -19,6 +19,25 @@ CENT = Decimal("0.01")
 
 def _money(value: Decimal) -> Decimal:
     return value.quantize(CENT)
+
+
+def _split_discount(prices: list[Decimal], discount: Decimal) -> list[Decimal]:
+    # work in cents so the shares add up to the discount exactly
+    if discount <= 0 or not prices:
+        return [Decimal("0.00")] * len(prices)
+    price_cents = [int((_money(price) * 100).to_integral_value()) for price in prices]
+    total_cents = sum(price_cents)
+    discount_cents = min(int((_money(discount) * 100).to_integral_value()), total_cents)
+    shares = [cents * discount_cents // total_cents for cents in price_cents]
+    leftover = discount_cents - sum(shares)
+    remainders = [cents * discount_cents % total_cents for cents in price_cents]
+    order = sorted(
+        range(len(prices)),
+        key=lambda index: (-remainders[index], -price_cents[index], index),
+    )
+    for step in range(leftover):
+        shares[order[step]] += 1
+    return [(Decimal(cents) / 100).quantize(CENT) for cents in shares]
 
 
 def _lock_items(db: Session, codes: list[str]) -> list[Item]:
@@ -53,20 +72,44 @@ def create_sale(data: SaleCreate, user: InternalUser, db: Db) -> SaleRead:
         _check_item(item)
         chosen.append(item)
 
+    voucher = None
+    if data.voucher_code:
+        voucher = db.scalar(
+            select(Voucher).where(Voucher.code == data.voucher_code).with_for_update()
+        )
+        if voucher is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Gutschein nicht gefunden")
+        if voucher.redeemed_at is not None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Gutschein wurde bereits eingelöst"
+            )
+
     sold_at = datetime.now(UTC)
     total = _money(sum((item.price for item in chosen), Decimal(0)))
-    sale = Sale(actor_id=user.id, total=total, discount=Decimal("0.00"))
+    discount = (
+        _money(min(voucher.value, total)) if voucher is not None else Decimal("0.00")
+    )
+    shares = _split_discount([item.price for item in chosen], discount)
+    sale = Sale(
+        actor_id=user.id,
+        total=total,
+        discount=discount,
+        voucher_code=voucher.code if voucher is not None else None,
+    )
     db.add(sale)
     db.flush()
+    if voucher is not None:
+        voucher.redeemed_at = sold_at
+        voucher.sale_id = sale.id
     lines: list[SaleItemRead] = []
-    for item in chosen:
+    for item, share in zip(chosen, shares, strict=True):
         item.sold_at = sold_at
         db.add(
             SaleItem(
                 sale_id=sale.id,
                 item_id=item.id,
                 price=item.price,
-                discount=Decimal("0.00"),
+                discount=share,
             )
         )
         lines.append(
@@ -74,7 +117,7 @@ def create_sale(data: SaleCreate, user: InternalUser, db: Db) -> SaleRead:
                 barcode=int(item.barcode or 0),
                 name=item.name,
                 price=item.price,
-                discount=Decimal("0.00"),
+                discount=share,
                 seller_nickname=item.list.user.username,
             )
         )
@@ -86,5 +129,6 @@ def create_sale(data: SaleCreate, user: InternalUser, db: Db) -> SaleRead:
         total=sale.total,
         discount=sale.discount,
         due=_money(sale.total - sale.discount),
+        voucher_code=sale.voucher_code,
         items=lines,
     )
