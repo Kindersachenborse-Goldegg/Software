@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.audit import record
 from app.core.database import get_db
 from app.core.deps import InternalUser
 from app.models import Item, Sale, SaleItem, Voucher
@@ -120,6 +121,23 @@ def create_sale(data: SaleCreate, user: InternalUser, db: Db) -> SaleRead:
                 discount=share,
                 seller_nickname=item.list.user.username,
             )
+        )
+    record(
+        db,
+        user.id,
+        "sale",
+        "sale",
+        sale.id,
+        f"Verkauf {sale.id}, {len(chosen)} Artikel, Summe {total}, Abzug {discount}",
+    )
+    if voucher is not None:
+        record(
+            db,
+            user.id,
+            "voucher",
+            "voucher",
+            voucher.id,
+            f"Gutschein {voucher.code} über {voucher.value} bei Verkauf {sale.id}",
         )
     db.commit()
     db.refresh(sale)

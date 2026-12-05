@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from app.audit import record
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.deps import InternalUser
@@ -65,6 +66,14 @@ def import_item(
     else:
         item.imported = True
         code = status.HTTP_200_OK
+        record(
+            db,
+            user.id,
+            "import",
+            "item",
+            item.id,
+            f"Barcode {item.barcode} angenommen",
+        )
     db.commit()
     # reload after commit so the counts see the new imported flag
     sale_list = db.scalar(
