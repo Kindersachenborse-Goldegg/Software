@@ -78,7 +78,8 @@ def get_settlements(user: AdminUser, db: Db) -> list[SettlementRead]:
     if user.role != "admin":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "nur für admins")
     sellers = db.scalars(
-        select(User).where(User.role == "seller").order_by(User.seller_number, User.id)
+        # id is the seller number
+        select(User).where(User.role == "seller").order_by(User.id)
     ).all()
     grouped = db.execute(
         select(

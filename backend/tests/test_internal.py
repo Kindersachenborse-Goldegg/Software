@@ -154,7 +154,6 @@ def test_parallel_imports_only_count_once():
             city="Goldegg",
             tnc_accepted_at=datetime.now(UTC),
             role="seller",
-            seller_number=900001,
         )
         staff = User(
             email="parallel-staff@example.com",
