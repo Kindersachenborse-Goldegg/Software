@@ -5,7 +5,7 @@ from app.schemas.base import CamelModel, Price
 
 class PublicItem(CamelModel):
     name: str
-    size: str | None
+    size: str
     price: Price
     deleted: bool
     barcode: int

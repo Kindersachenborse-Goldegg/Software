@@ -19,7 +19,7 @@ def _public_item(item: Item, position: int) -> PublicItem:
     barcode = int(item.barcode) if item.barcode and item.barcode.isdigit() else 0
     return PublicItem(
         name=item.name,
-        size=item.size,
+        size=item.size or "",
         price=item.price,
         deleted=item.deleted,
         barcode=barcode,

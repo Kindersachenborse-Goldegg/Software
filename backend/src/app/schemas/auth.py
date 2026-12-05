@@ -56,4 +56,5 @@ class UserRead(CamelModel):
     city: str
     role: str
     seller_number: int = Field(validation_alias="id")
-    tnc_accepted_at: datetime
+    # the alias generator would rename this to tncAcceptedAt
+    tnc_accepted_at: datetime = Field(serialization_alias="tnc_accepted_at")

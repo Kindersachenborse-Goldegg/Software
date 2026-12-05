@@ -19,7 +19,7 @@ class InternalList(CamelModel):
 
 class InternalItem(CamelModel):
     name: str
-    size: str | None
+    size: str
     price: Price
     deleted: bool
     barcode: int

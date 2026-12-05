@@ -26,7 +26,7 @@ def _internal_item(item: Item, sale_list: List, max_items: int) -> InternalItem:
     )
     return InternalItem(
         name=item.name,
-        size=item.size,
+        size=item.size or "",
         price=item.price,
         deleted=item.deleted,
         barcode=int(item.barcode or 0),

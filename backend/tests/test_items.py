@@ -41,7 +41,7 @@ def test_add_item_returns_the_whole_list(client: TestClient):
     again = add_item(client, token, list_id, name="Shirt", price=8, size="")
     assert [row["name"] for row in again["items"]] == ["Hose", "Shirt"]
     assert [row["positionInList"] for row in again["items"]] == [1, 2]
-    assert again["items"][1]["size"] is None
+    assert again["items"][1]["size"] == ""
     assert again["items"][0]["barcode"] != again["items"][1]["barcode"]
 
 
