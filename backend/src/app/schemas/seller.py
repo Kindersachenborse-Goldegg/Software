@@ -8,6 +8,8 @@ class PublicItem(CamelModel):
     size: str
     price: Price
     deleted: bool
+    imported: bool
+    sold: bool
     barcode: int
     position_in_list: int
 

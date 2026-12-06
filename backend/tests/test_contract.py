@@ -43,6 +43,8 @@ def test_empty_size_is_a_string_on_a_list_and_on_import(client, db):
         "size",
         "price",
         "deleted",
+        "imported",
+        "sold",
         "barcode",
         "positionInList",
     }

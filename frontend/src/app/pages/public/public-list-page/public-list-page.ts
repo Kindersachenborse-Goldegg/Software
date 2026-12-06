@@ -26,7 +26,7 @@ export class PublicListPage {
         return this.listService.modifyItem(item.barcode, { deleted: true })
       },
       when(item: PublicItemModel) {
-        return !item.deleted;
+        return !item.deleted && !item.imported && !item.sold;
       },
     },
     {
@@ -36,7 +36,7 @@ export class PublicListPage {
         return this.listService.modifyItem(item.barcode, { deleted: false })
       },
       when(item: PublicItemModel) {
-        return item.deleted;
+        return item.deleted && !item.imported && !item.sold;
       },
       disabled: (item: PublicItemModel) => {
         return this.itemcount() >= this.list()!.maxItemCount;

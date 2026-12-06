@@ -11,7 +11,16 @@ from app.models import Item, User
 from tests.conftest import auth, register_and_login
 from tests.test_lists import create_list
 
-ITEM_KEYS = {"name", "size", "price", "deleted", "barcode", "positionInList"}
+ITEM_KEYS = {
+    "name",
+    "size",
+    "price",
+    "deleted",
+    "imported",
+    "sold",
+    "barcode",
+    "positionInList",
+}
 
 
 def add_item(client: TestClient, token: str, list_id: int, **overrides) -> dict:
@@ -34,6 +43,8 @@ def test_add_item_returns_the_whole_list(client: TestClient):
     assert item["size"] == "104"
     assert item["price"] == 12.5
     assert item["deleted"] is False
+    assert item["imported"] is False
+    assert item["sold"] is False
     assert item["positionInList"] == 1
     assert isinstance(item["barcode"], int)
     assert len(str(item["barcode"])) == 13
@@ -123,6 +134,34 @@ def test_sold_item_cannot_be_changed(client: TestClient, db: Session):
     assert response.status_code == 403
     db.refresh(stored)
     assert stored.deleted is False
+
+
+def test_imported_item_cannot_be_changed(client: TestClient, db: Session):
+    _, seller = register_and_login(client)
+    nickname, staff = register_and_login(client, "intake@example.com")
+    user = db.scalar(select(User).where(User.username == nickname))
+    assert user is not None
+    user.role = "internal"
+    db.commit()
+    list_id = create_list(client, seller)[0]["id"]
+    barcode = add_item(client, seller, list_id)["items"][0]["barcode"]
+    imported = client.post(
+        "/api/internal/import", json={"barcode": barcode}, headers=auth(staff)
+    )
+    assert imported.status_code == 200
+
+    listed = client.get(f"/api/list/{list_id}", headers=auth(seller)).json()
+    assert listed["items"][0]["imported"] is True
+    assert listed["items"][0]["sold"] is False
+    response = client.post(
+        f"/api/item/{barcode}", json={"deleted": True}, headers=auth(seller)
+    )
+
+    assert response.status_code == 403
+    stored = select_item(db, barcode)
+    assert stored is not None
+    assert stored.deleted is False
+    assert stored.imported is True
 
 
 @pytest.mark.parametrize(

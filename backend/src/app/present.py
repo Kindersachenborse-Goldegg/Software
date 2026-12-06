@@ -22,6 +22,8 @@ def _public_item(item: Item, position: int) -> PublicItem:
         size=item.size or "",
         price=item.price,
         deleted=item.deleted,
+        imported=item.imported,
+        sold=item.sold_at is not None,
         barcode=barcode,
         position_in_list=position,
     )

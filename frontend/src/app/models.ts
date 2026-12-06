@@ -18,6 +18,8 @@ export interface PublicItemModel {
     size: string, // may be empty
     price: number // price in euro
     deleted: boolean
+    imported: boolean
+    sold: boolean
     barcode: number,
     positionInList: number,
 }

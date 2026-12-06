@@ -70,6 +70,40 @@ def test_get_rename_and_delete_one_list(client: TestClient, db: Session):
     assert db.scalar(select(User.id).where(User.username == nickname)) is not None
 
 
+def test_list_with_unimported_items_can_be_deleted(client: TestClient):
+    from tests.test_items import add_item
+
+    _, token = register_and_login(client)
+    headers = auth(token)
+    list_id = create_list(client, token)[0]["id"]
+    add_item(client, token, list_id)
+
+    removed = client.delete(f"/api/list/{list_id}", headers=headers)
+    assert removed.status_code == 204
+    assert client.get("/api/list", headers=headers).json() == []
+
+
+def test_list_with_imported_item_cannot_be_deleted(client: TestClient, db: Session):
+    from tests.test_items import add_item
+
+    _, seller = register_and_login(client)
+    nickname, staff = register_and_login(client, "intake-list@example.com")
+    user = db.scalar(select(User).where(User.username == nickname))
+    assert user is not None
+    user.role = "internal"
+    db.commit()
+    list_id = create_list(client, seller)[0]["id"]
+    barcode = add_item(client, seller, list_id)["items"][0]["barcode"]
+    imported = client.post(
+        "/api/internal/import", json={"barcode": barcode}, headers=auth(staff)
+    )
+    assert imported.status_code == 200
+
+    removed = client.delete(f"/api/list/{list_id}", headers=auth(seller))
+    assert removed.status_code == 403
+    assert client.get(f"/api/list/{list_id}", headers=auth(seller)).status_code == 200
+
+
 def test_list_cap_is_per_seller(client: TestClient):
     _, anna = register_and_login(client)
     _, bert = register_and_login(client, "bert@example.com")

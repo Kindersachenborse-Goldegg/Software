@@ -67,9 +67,10 @@ def test_sale_is_atomic_when_one_item_is_bad(client: TestClient, db: Session):
     _, seller = register_and_login(client)
     staff = _staff(client, db, "kasse2@example.com")
     _, barcodes = _imported_barcodes(client, seller, staff, ["Hose", "Shirt"])
-    client.post(
-        f"/api/item/{barcodes[1]}", json={"deleted": True}, headers=auth(seller)
-    )
+    stored = db.scalar(select(Item).where(Item.barcode == str(barcodes[1])))
+    assert stored is not None
+    stored.deleted = True
+    db.commit()
 
     response = client.post(
         "/api/internal/sales", json={"barcodes": barcodes}, headers=auth(staff)

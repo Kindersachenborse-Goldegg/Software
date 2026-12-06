@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.deps import SellerUser
-from app.models import List
+from app.models import Item, List
 from app.present import seller_list
 from app.schemas.list import ListUpdate
 from app.schemas.seller import PrintLink, SellerList
@@ -94,6 +94,14 @@ def rename_list(
 @router.delete("/{list_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_list(list_id: int, user: SellerUser, db: Db) -> Response:
     row = owned_list(db, user.id, list_id)
+    locked = db.scalars(
+        select(Item).where(Item.list_id == list_id).order_by(Item.id).with_for_update()
+    ).all()
+    if any(item.imported or item.sold_at is not None for item in locked):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Listen mit angenommenen oder verkauften Artikeln können nicht gelöscht werden",
+        )
     db.delete(row)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

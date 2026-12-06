@@ -47,10 +47,15 @@ def _new_barcode(db: Session) -> str:
             return code
 
 
-def _reject_sold(row: Item) -> None:
+def _reject_locked(row: Item) -> None:
     if row.sold_at is not None:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "verkaufte Artikel können nicht geändert werden"
+        )
+    if row.imported:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "angenommene Artikel können nicht geändert werden",
         )
 
 
@@ -83,13 +88,16 @@ def set_item_deleted(
     barcode: int, data: ItemDeleted, user: SellerUser, db: Db, settings: AppSettings
 ) -> SellerList:
     row = db.scalar(
-        select(Item).where(Item.barcode == str(barcode)).options(joinedload(Item.list))
+        select(Item)
+        .where(Item.barcode == str(barcode))
+        .options(joinedload(Item.list))
+        .with_for_update(of=Item)
     )
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artikel nicht gefunden")
     if row.list.user_id != user.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "nur eigene Listen")
-    _reject_sold(row)
+    _reject_locked(row)
     if data.deleted is False and row.deleted:
         _lock_list(db, row.list_id)
         if _active_count(db, row.list_id) >= settings.max_items_per_list:
