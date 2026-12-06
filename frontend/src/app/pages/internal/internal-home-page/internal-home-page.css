@@ -1,0 +1,25 @@
+main {}
+
+.grid {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--margin);
+    bottom: var(--margin);
+    left: var(--margin);
+    right: var(--margin);
+
+    position: fixed;
+
+    &>* {
+        aspect-ratio: 1/1;
+        text-decoration: none;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+}
+
+.form {
+    margin: 0;
+}

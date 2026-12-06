@@ -24,4 +24,18 @@ export class InternalService {
 
         return resource;
     }
+
+    /**
+       * search for an article
+       */
+    public searchForItem(query: string): Observable<Resource<InternalItemModel[]>> {
+        const resource = this.apiService.get<InternalItemModel[]>(
+            "/internal/search",
+            [], {},
+            {
+                query: query
+            });
+
+        return resource;
+    }
 }

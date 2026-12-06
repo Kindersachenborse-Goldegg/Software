@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends, Header, Request, Response, status
+from fastapi import FastAPI, HTTPException, Depends, Header, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Annotated, Literal, Optional, List
@@ -105,6 +105,7 @@ class InternalItemModel(BaseModel):
     size: str | None
     price: int
     deleted: bool
+    imported: bool
     barcode: int
     positionInList: int
     list: InternalPartialListModel
@@ -314,3 +315,27 @@ async def importItem(model: ImportModel, response: Response) -> InternalItemMode
             detail="Artikel nicht gefunden"
         )
                 
+
+@app.get("/api/internal/search")
+async def importItem(query: str) -> List[InternalItemModel]:
+    res = []
+    for list in lists:
+        for item in list.items:
+            if item.name.lower().startswith(query.lower()):
+                user = [user for user in users if user.id == list.userId][0]
+                list2 = InternalPartialListModel(id=list.id, name=list.name, maxItemCount=list.maxItemCount, user=user, itemCount=-1, importedCount=-2)
+                res.append(InternalItemModel(**item.model_dump(), list=list2))
+                continue
+
+            if item.size and item.size.lower().startswith(query.lower()):
+                user = [user for user in users if user.id == list.userId][0]
+                list2 = InternalPartialListModel(id=list.id, name=list.name, maxItemCount=list.maxItemCount, user=user, itemCount=-1, importedCount=-2)
+                res.append(InternalItemModel(**item.model_dump(), list=list2))
+                continue
+
+            if str(item.barcode).lower().startswith(query.lower()):
+                user = [user for user in users if user.id == list.userId][0]
+                list2 = InternalPartialListModel(id=list.id, name=list.name, maxItemCount=list.maxItemCount, user=user, itemCount=-1, importedCount=-2)
+                res.append(InternalItemModel(**item.model_dump(), list=list2))
+                continue
+    return res

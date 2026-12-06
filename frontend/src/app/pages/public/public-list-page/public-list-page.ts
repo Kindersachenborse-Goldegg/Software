@@ -1,7 +1,8 @@
+import { CurrencyPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { form, FormRoot, required } from '@angular/forms/signals';
 import { ActivatedRoute } from '@angular/router';
-import { Action, ArticleList } from '../../../components/article-list/article-list';
+import { ArticleList, ArticleListConfig, STATE, VALUE } from '../../../components/article-list/article-list';
 import { ErrorList } from '../../../components/error-list/error-list';
 import { Button } from '../../../components/form/button/button';
 import { NumberInput, TextInput } from '../../../components/form/text-input/text-input';
@@ -18,31 +19,43 @@ import { PublicListSerivce } from '../../../services/public-list-serivce';
   styleUrl: './public-list-page.css',
 })
 export class PublicListPage {
-  public actions: Action[] = [
-    {
-      type: "danger",
-      text: "bi-trash",
-      click: (item: PublicItemModel, event: MouseEvent) => {
-        return this.listService.modifyItem(item.barcode, { deleted: true })
+  private currencyPipe = inject(CurrencyPipe);
+  public config: ArticleListConfig<PublicItemModel> = {
+    values: [
+      VALUE.positionInList,
+      VALUE.name,
+      VALUE.size,
+      VALUE.price(this.currencyPipe),
+
+      STATE.deleted
+    ],
+
+    actionButtons: [
+      {
+        type: "danger",
+        text: "bi-trash",
+        click: (item: PublicItemModel, event: MouseEvent) => {
+          return this.listService.modifyItem(item.barcode, { deleted: true })
+        },
+        when(item: PublicItemModel) {
+          return !item.deleted;
+        },
       },
-      when(item: PublicItemModel) {
-        return !item.deleted;
-      },
-    },
-    {
-      type: "success",
-      text: "bi-arrow-counterclockwise",
-      click: (item: PublicItemModel, event: MouseEvent) => {
-        return this.listService.modifyItem(item.barcode, { deleted: false })
-      },
-      when(item: PublicItemModel) {
-        return item.deleted;
-      },
-      disabled: (item: PublicItemModel) => {
-        return this.itemcount() >= this.list()!.maxItemCount;
-      },
-    }
-  ]
+      {
+        type: "success",
+        text: "bi-arrow-counterclockwise",
+        click: (item: PublicItemModel, event: MouseEvent) => {
+          return this.listService.modifyItem(item.barcode, { deleted: false })
+        },
+        when(item: PublicItemModel) {
+          return item.deleted;
+        },
+        disabled: (item: PublicItemModel) => {
+          return this.itemcount() >= this.list()!.maxItemCount;
+        },
+      }
+    ]
+  }
 
   private activatedRoute = inject(ActivatedRoute);
   public listService = inject(PublicListSerivce);

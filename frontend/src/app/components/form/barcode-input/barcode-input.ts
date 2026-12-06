@@ -1,4 +1,4 @@
-import { Component, effect, HostListener, input, output, signal } from '@angular/core';
+import { Component, effect, HostListener, input, model, output, signal } from '@angular/core';
 import { FormField } from '@angular/forms/signals';
 import { Html5Qrcode } from 'html5-qrcode';
 import { ErrorList } from '../../error-list/error-list';
@@ -14,11 +14,13 @@ export class BaseBarcodeInput<T> extends BaseInput<T> {
   public label = input.required<string>();
   public submit = output();
 
-  public isOpen = signal<boolean>(false);
+  public isOpen = model<boolean>(false);
   public isOpenView = signal<boolean>(false);
 
   private tempValue = "";
   private qrCodeScanner: Html5Qrcode | null = null;
+  private lastValue = "";
+  private lastValueTimer = -1;
 
   constructor() {
     super();
@@ -31,10 +33,19 @@ export class BaseBarcodeInput<T> extends BaseInput<T> {
             this.qrCodeScanner = new Html5Qrcode("scan")
             this.qrCodeScanner.start(
               { facingMode: "environment" },
-              { fps: 10 },
+              { fps: 10, qrbox: { width: 200, height: 100 } },
               (text: any, result: any) => {
-                this.formField2()().value.set(parseInt(text) as any)
-                this.submit.emit()
+                if (this.lastValue !== text) {
+                  this.lastValue = text;
+                  if (this.lastValueTimer !== -1) {
+                    clearTimeout(this.lastValueTimer)
+                    this.lastValueTimer = -1;
+                  }
+                  this.lastValueTimer = setTimeout(() => {
+                    this.lastValue = ""
+                  }, 2000)
+                  this.setValue(text);
+                }
               },
               (failure: any, b: any) => { }).then(() => {
                 console.log("QR-Started")
@@ -58,6 +69,10 @@ export class BaseBarcodeInput<T> extends BaseInput<T> {
     this.isOpen.update(o => !o);
   }
 
+  setValue(text: string) {
+    throw new Error("not implemented")
+  }
+
   @HostListener("window:keypress", ['$event'])
   onKeyPress(ev: KeyboardEvent) {
     if (ev.target instanceof HTMLInputElement) {
@@ -65,7 +80,7 @@ export class BaseBarcodeInput<T> extends BaseInput<T> {
     }
     if (ev.keyCode == 13) {
       if (this.tempValue) {
-        this.formField2()().value.set(parseInt(this.tempValue) as any)
+        this.setValue(this.tempValue)
       }
       this.tempValue = ""
       this.submit.emit()
@@ -88,6 +103,11 @@ export class BarcodeInput extends BaseBarcodeInput<number> {
     super();
     this.type.set("number")
   }
+
+  override setValue(text: string) {
+    this.formField2()().value.set(parseInt(text) as any)
+    this.submit.emit()
+  }
 }
 
 @Component({
@@ -100,5 +120,10 @@ export class BarcodeStringInput extends BaseBarcodeInput<string> {
   constructor() {
     super();
     this.type.set("text")
+  }
+
+  override setValue(text: string) {
+    this.formField2()().value.set(text as any)
+    this.submit.emit()
   }
 }

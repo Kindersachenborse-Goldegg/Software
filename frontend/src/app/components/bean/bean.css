@@ -1,10 +1,17 @@
 p {
     background-color: var(--color);
     color: white;
+    width: min-content;
 
     margin: 0;
     padding: 0.1rem;
     padding-left: 0.25rem;
     padding-right: 0.25rem;
     border-radius: var(--border-radius);
+}
+
+:host(.square) {
+    & p {
+        padding: 0.25rem;
+    }
 }

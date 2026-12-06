@@ -45,13 +45,19 @@
     --danger-hover: color-mix(in oklab, var(--danger), black 15%);
     /* danger color on hover */
 
+    --warn: var(--brand-yellow);
+    /* warn color */
+
+    --warn-hover: color-mix(in oklab, var(--warn), black 15%);
+    /* warn color on hover */
+
     --primary-text: var(--white);
     /* text that is on --primary */
 
     --bg: #f9f9f9;
     /* main background */
 
-    --bg-front: #f3f3f3;
+    --bg-front: #f0f0f0;
     /* secondary background (for inputs, etc) */
 
     --bg-text: var(--black);
@@ -59,6 +65,8 @@
 
     --bg-text-muted: #c5c5c5;
     /* text that is on --bg or --bg-front and muted */
+
+    --margin: 1rem;
 }
 
 @media (prefers-color-scheme: todo) {
@@ -109,6 +117,18 @@ i.bi {
     font-size: large;
 }
 
+i.bi.small {
+    padding-left: 0.25rem;
+    font-size: 0.75rem;
+}
+
+i.bi:not(.small) {
+    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .red {
     --color: var(--brand-red);
     --text-on-color: white;
@@ -132,6 +152,9 @@ i.bi {
 
     --button-bg: var(--bg-front);
     --button-bg-hover: var(--bg-front);
+
+    --color: var(--bg-text-muted);
+    --text-on-color: var(--bg-text);
 }
 
 .success {
@@ -153,6 +176,17 @@ i.bi {
     --button-bg: var(--danger);
     --button-bg-hover: var(--danger-hover);
 }
+
+.warn {
+    --border: var(--warn);
+    --border-hover: var(--warn-hover);
+
+    --text: var(--primary-text);
+
+    --button-bg: var(--warn);
+    --button-bg-hover: var(--warn-hover);
+}
+
 
 * {
     transition:
@@ -203,8 +237,8 @@ main {
     row-gap: 0.5rem;
 
     /*margin-top: 2rem;*/
-    margin-left: 2rem;
-    margin-right: 2rem;
+    margin-left: var(--margin);
+    margin-right: var(--margin);
 }
 
 form.form .row {

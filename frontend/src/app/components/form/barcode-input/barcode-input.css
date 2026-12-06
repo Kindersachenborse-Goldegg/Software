@@ -47,9 +47,18 @@ input {
         background-color: var(--bg-front);
         border-radius: var(--border-radius);
         --icon: var(--icon-x);
+        z-index: 999999;
     }
 
     >button::before {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 16px;
         content: var(--icon);
+    }
+
+    #scan {
+        min-height: calc(16px + 2 * 0.5rem + 2 * 0.75rem + 0.25rem);
     }
 }

@@ -1,14 +1,23 @@
 table {
     width: 100%;
-    /*background-color: red;*/
     border-collapse: collapse;
+
+    & td {
+        padding-left: 0.25rem;
+        padding-right: 0.25rem;
+    }
 
     & thead {
         border-bottom: 1px solid black;
         font-weight: bold;
+        height: 4rem;
     }
 
     & tbody {
+        & tr {
+            height: 4rem;
+        }
+
         & tr:nth-child(even) {
             background-color: var(--bg-front);
         }
@@ -20,6 +29,10 @@ table {
         td.position {
             text-align: center;
             font-weight: bold;
+        }
+
+        & tr:not(.deleted).not-imported>td:not(.always) {
+            background-color: var(--brand-red);
         }
 
         & tr.deleted>td:not(.always) {

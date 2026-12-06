@@ -41,6 +41,7 @@ export interface InternalItemModel {
     size: string // or empty
     price: number
     deleted: boolean
+    imported: boolean
     barcode: number
     positionInList: number
     list: {

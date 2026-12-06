@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams, HttpResponse } from '@angular/common/http';
 import { inject, Injectable, Injector, runInInjectionContext, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { lastValueFrom, Observable, ReplaySubject } from 'rxjs';
@@ -101,10 +101,11 @@ export class ApiService {
    * get a resource of type T
    * see post in {@link ApiService}
    */
-  public get<T, U = T>(url: string, defaultValue: U, expectedErrorCodes?: ErrorCodes): Observable<Resource<T, U>> {
+  public get<T, U = T>(url: string, defaultValue: U, expectedErrorCodes?: ErrorCodes, params?: HttpParams | Record<string, string | number | boolean | readonly (string | number | boolean)[]> | undefined): Observable<Resource<T, U>> {
     const response = this.httpClient.get<T>(BASE_URL + url, {
       observe: 'response',
-      cache: "no-cache"
+      cache: "no-cache",
+      params: params
     })
 
     return this._observableToResource<T, U>(response, defaultValue, expectedErrorCodes);

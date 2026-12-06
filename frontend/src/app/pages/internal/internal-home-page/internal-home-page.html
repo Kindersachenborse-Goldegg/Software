@@ -1,0 +1,18 @@
+<main>
+    <form [formRoot]="form" class="form">
+        <barcode-string-input label="Suche" inputId="barcode" autocomplete="off" [formField2]="form.barcode"
+            [autofocus]="true" (submit)="submit()" [(isOpen)]="isBarcodeOpen"></barcode-string-input>
+        <error-list [form]="form" />
+        <custom-button class="success">
+            <spinner [resource]="resource()" /> Suche
+        </custom-button>
+    </form>
+    @if (!isBarcodeOpen()) {
+    <div class="grid">
+        <custom-button class="success" (click)="navigate('import')">Import</custom-button>
+        <custom-button class="danger" (click)="navigate('sell')">Verkauf</custom-button>
+        <custom-button class="warn" (click)="navigate('users')">Lieferanten</custom-button>
+        <custom-button class="neutral" (click)="navigate('others')">Andere</custom-button>
+    </div>
+    }
+</main>

@@ -1,4 +1,7 @@
 nav {
+    /*position: absolute;
+    top: 0;
+    width: calc(100vw - 1.5rem);*/
     display: flex;
     justify-content: space-between;
     padding: 0.5rem;

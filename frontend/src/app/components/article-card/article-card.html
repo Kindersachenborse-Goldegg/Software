@@ -1,12 +1,17 @@
 <main class="card">
     <div class="item">
-        <div class="name">
-            <p>#{{ item().positionInList }}</p>
-            <p>{{ item().name }}</p>
+        <div class="row">
+            <div class="name">
+                <p>#{{ item().positionInList }}</p>
+                <p>{{ item().name }}</p>
+
+            </div>
+            <p class="price">{{ item().price | currency: "EUR" : "symbol" : "1.2-2" : undefined }}</p>
         </div>
+
         <div class="row">
             <p class="size">{{ item().size }}</p>
-            <p class="price">{{ item().price | currency: "EUR" : "symbol" : "1.2-2" : undefined }}</p>
+            <p class="barcode">{{ item().barcode }}</p>
         </div>
     </div>
     <div class="user">

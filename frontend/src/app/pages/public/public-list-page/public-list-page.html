@@ -17,7 +17,7 @@
     </div>
 
     @if(list() !== null) {
-    <article-list [items]="list()!.items" [actions]="actions" />
+    <article-list [items]="list()!.items" [config]="config" />
     }
 
     <form class="form" [formRoot]="form" [class.disabled]="itemcount() === list()?.maxItemCount">
