@@ -1,0 +1,85 @@
+- name: Setup authentication and an static ip address !Kills your LAN-Connection
+  hosts: server
+  gather_facts: false
+  vars_files:
+    - ../inventory/vars.yml
+  vars:
+    ansible_password: "{{ server_password }}"
+    ansible_user: "{{ server_user }}"
+    ansible_become_password: "{{ server_password }}"
+
+  tasks:
+    - name: "LOCAL set to link-local"
+      delegate_to: localhost
+      nmcli:
+        conn_name: "Wired connection 1"
+        ip4: []
+        method4: "link-local"
+        gw4: ""
+        dns4: []
+        state: "present"
+
+    - name: "LOCAL lan down"
+      delegate_to: localhost
+      command:
+        cmd: 'nmcli connection down "Wired connection 1"'
+      failed_when: false
+
+    - name: "LOCAL lan up"
+      delegate_to: localhost
+      command:
+        cmd: 'nmcli connection up "Wired connection 1"'
+
+    - name: "Wait for link-local IP and mDNS to settle"
+      ansible.builtin.pause:
+        seconds: 3
+
+    - name: "ping"
+      ping:
+
+    - name: "Setup authorized keys"
+      authorized_key:
+        user: user
+        state: present
+        key: "{{ lookup('file', lookup('env','HOME') + '/.ssh/id_rsa.pub') }}"
+
+    - name: "set the ip address to the configured"
+      become: true
+      nmcli:
+        conn_name: "Wired connection 1"
+        ip4: "{{ server_ip + cidr}}"
+        method4: "manual"
+        gw4: "{{ gateway_ip }}"
+        dns4: "{{ dns }}"
+        state: "present"
+
+    - name: "reboot the target nic"
+      become: true
+      ansible.builtin.shell:
+        cmd: sleep 1 && nmcli connection down "Wired connection 1" && nmcli connection up "Wired connection 1"
+      async: 5
+      poll: 0
+
+    - name: "LOCAL set to static temp ip"
+      delegate_to: localhost
+      nmcli:
+        conn_name: "Wired connection 1"
+        ip4: "{{ temp_local_ip + cidr}}"
+        method4: "manual"
+        gw4: "{{ gateway_ip }}"
+        dns4: "{{ dns }}"
+        state: "present"
+
+    - name: "LOCAL lan down"
+      delegate_to: localhost
+      command:
+        cmd: 'nmcli connection down "Wired connection 1"'
+      failed_when: false
+
+    - name: "LOCAL lan up"
+      delegate_to: localhost
+      command:
+        cmd: 'nmcli connection up "Wired connection 1"'
+
+    - name: "wait for target to appear"
+      wait_for_connection:

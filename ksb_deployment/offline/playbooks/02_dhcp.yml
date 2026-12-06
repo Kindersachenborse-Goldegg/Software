@@ -1,0 +1,155 @@
+- name: Setup a dhcp and dns server
+  hosts: server
+  gather_facts: false
+  vars_files:
+    - ../inventory/vars.yml
+  vars:
+    ansible_user: "{{ server_user }}"
+    ansible_become_password: "{{ server_password }}"
+
+  tasks:
+    - name: install dnsmasq
+      become: true
+      apt:
+        name: dnsmasq
+        state: present
+
+    - name: copy dnsmasq config
+      become: true
+      template:
+        src: "../files/dnsmasq.conf.j2"
+        dest: /etc/dnsmasq.conf
+      notify: config changed
+
+    - name: "set the ip address to the configured"
+      become: true
+      nmcli:
+        conn_name: "Wired connection 1"
+        ip4: "{{ server_ip + cidr}}"
+        method4: "manual"
+        gw4: "{{ gateway_ip }}"
+        dns4: "{{ dns }}"
+        state: "present"
+      notify: restart nic
+
+    - name: "LOCAL set to auto"
+      delegate_to: localhost
+      nmcli:
+        conn_name: "Wired connection 1"
+        ip4: []
+        method4: "auto"
+        gw4: ""
+        dns4: []
+        state: "present"
+      notify: restart local nic
+
+    - name: "re-test connection"
+      ping:
+
+    - name: Disable PasswordAuthentication
+      become: true
+      replace:
+        path: /etc/ssh/sshd_config
+        regexp: "PasswordAuthentication yes"
+        replace: "PasswordAuthentication no"
+      notify:
+        - Restart sshd
+
+    - name: Disable PermitRootLogin
+      become: true
+      replace:
+        path: /etc/ssh/sshd_config
+        regexp: "PermitRootLogin yes"
+        replace: "PermitRootLogin no"
+      notify:
+        - Restart sshd
+
+    - name: install ufw
+      become: true
+      apt:
+        package: ufw
+        state: present
+
+    - name: configure ufw defaults
+      become: true
+      ufw:
+        direction: "{{ item.direction }}"
+        policy: "{{ item.policy }}"
+      with_items:
+        - { direction: "incoming", policy: "deny" }
+        - { direction: "outgoing", policy: "allow" }
+      notify:
+        - Restart ufw
+
+    - name: configure ufw
+      become: true
+      ufw:
+        rule: "{{ item.rule }}"
+        port: "{{ item.port }}"
+        proto: "{{ item.proto }}"
+        direction: "in"
+      with_items:
+        - { rule: "allow", port: "22", proto: "tcp" } # ssh
+        - { rule: "allow", port: "53", proto: "udp" } # dns
+        - { rule: "allow", port: "67", proto: "udp" } # dhcp
+        - { rule: "allow", port: "443", proto: "tcp" } # https
+        - { rule: "allow", port: "80", proto: "tcp" } # http
+      notify:
+        - Restart ufw
+
+    - name: enable ufw
+      become: true
+      ufw:
+        state: enabled
+
+    - name: install nginx
+      become: true
+      apt:
+        name: nginx
+        state: present
+
+    - name: configure nginx
+      become: true
+      template:
+        src: "../files/nginx.conf.j2"
+        dest: "/etc/nginx/nginx.conf"
+
+  handlers:
+    - name: test dnsmasq
+      become: true
+      command: "dnsmasq --test -C /etc/dnsmasq.conf"
+      listen: config changed
+
+    - name: restart dnsmasq
+      become: true
+      systemd:
+        name: dnsmasq
+        enabled: true
+        state: restarted
+      listen: config changed
+
+    - name: restart nic
+      become: true
+      ansible.builtin.shell:
+        cmd: sleep 1 && nmcli connection down "Wired connection 1" && nmcli connection up "Wired connection 1"
+      async: 5
+      poll: 0
+
+    - name: restart local nic
+      delegate_to: localhost
+      ansible.builtin.shell:
+        cmd: nmcli connection down "Wired connection 1" && nmcli connection up "Wired connection 1"
+      async: 5
+      poll: 0
+
+    - name: Restart sshd
+      become: true
+      systemd_service:
+        name: sshd
+        state: restarted
+
+    - name: Restart ufw
+      become: true
+      systemd_service:
+        name: ufw
+        state: restarted

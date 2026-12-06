@@ -1,0 +1,17 @@
+server_user: "user"
+server_password: "user"
+
+dns:
+  - 1.1.1.1
+  - 8.8.8.8
+
+authorative_zone: taube.unser.dns64.de
+authorative_fqdn: noah.taube.unser.dns64.de
+
+gateway_ip: 192.168.0.1
+server_ip: 192.168.0.2
+temp_local_ip: 192.168.0.3
+cidr: /24
+
+dhcp_lower: 192.168.0.10
+dhcp_upper: 192.168.0.254

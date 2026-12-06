@@ -1,0 +1,17 @@
+interface=eth0
+
+no-dhcp-interface=wlan0
+
+# address-range and lease-time
+dhcp-range={{ dhcp_lower }},{{ dhcp_upper }},24h
+
+# default gateway
+dhcp-option=option:router,{{ gateway_ip }}
+
+# default dns = self
+dhcp-option=option:dns-server,{{ server_ip }}
+dhcp-option=114,http://{{ authorative_fqdn }}:80/.well-known/captive-portal
+
+auth-server={{ authorative_zone }}
+auth-zone={{ authorative_zone }}
+host-record={{ authorative_fqdn }},{{ server_ip }}
