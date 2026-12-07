@@ -51,7 +51,7 @@ type ValueEntryConfig<T> =
     columnClass?: string;
   } | {
     type: "link"
-    getter: (item: T) => { value: string, target: string[] }
+    getter: (item: T) => { value: string, target: string[] } | null
     name: string
     columnClass?: string;
   } | {
@@ -110,13 +110,33 @@ const list: ValueEntryConfig<{ list: { name: string, id: number } }> = {
   getter: (item) => ({ value: item.list.name, target: ['/internal/list/', item.list.id + ""] })
 }
 
-const itemState: ValueEntryConfig<{ imported: boolean, deleted: boolean }> = {
+const receipt: ValueEntryConfig<{
+  receipt: {
+    id: number,
+    note: string,
+    total: number
+  } | null
+}> = {
+  type: "link",
+  name: "Rechnung",
+  getter: (item) => {
+    if (item.receipt === null) return null;
+    return { value: "#" + item.receipt.id, target: ['/internal/sell/', item.receipt.id + ""] }
+  }
+}
+
+const itemState: ValueEntryConfig<{ imported: boolean, deleted: boolean, receipt: any | null }> = {
   type: "bean",
   name: "",
-  getter: (item: { imported: boolean, deleted: boolean }) => {
+  getter: (item: { imported: boolean, deleted: boolean, receipt: any | null }) => {
     const state = { value: "bi-globe2", class: "red" };
 
     if (item.imported) {
+      state.class = ""
+      state.value = ""
+    }
+
+    if (item.receipt !== null) {
       state.class = "green"
       state.value = "bi-cash-coin"
     }
@@ -143,7 +163,8 @@ export const STATE = {
 }
 
 export const LINK = {
-  list
+  list,
+  receipt
 }
 
 export const BEAN = {

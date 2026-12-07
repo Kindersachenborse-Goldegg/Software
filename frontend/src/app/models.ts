@@ -44,6 +44,11 @@ export interface InternalItemModel {
     imported: boolean
     barcode: number
     positionInList: number
+    receipt: {
+        id: number,
+        note: string,
+        total: number
+    } | null,
     list: {
         name: string,
         id: number,
@@ -52,6 +57,25 @@ export interface InternalItemModel {
         maxItemCount: number,
         user: UserRead
     }
+}
+
+// SELL
+export interface UpdateReceiptNoteModel {
+    text: string
+}
+
+export interface SellItemModel {
+    barcode: number
+}
+
+export interface ReceiptModel {
+    id: number
+    note: string
+    vouchers: {
+        id: number
+        discount: number
+    }[]
+    items: InternalItemModel[]
 }
 
 // AUTH

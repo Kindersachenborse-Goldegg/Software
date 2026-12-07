@@ -12,10 +12,15 @@
             <td [className]="value.columnClass || ''">
                 {{ value.getter(item) }}</td>
             } @else if(value.type === "link") {
-            <td [className]="value.columnClass || ''" [routerLink]="value.getter(item).target">{{
-                value.getter(item).value
+            @if(value.getter(item) === null) {
+            <td [className]="value.columnClass || ''"></td>
+            } @else {
+            <td [className]="value.columnClass || ''" [routerLink]="value.getter(item)!.target">{{
+                value.getter(item)!.value
                 }}<i class="bi bi-box-arrow-up-right small"></i>
             </td>
+            }
+
             } @else if(value.type === "bean") {
             <td [className]="value.columnClass || ''">
                 <bean [class]="value.getter(item).class" [class.square]="value.getter(item).value.startsWith('bi')">

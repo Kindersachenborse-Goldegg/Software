@@ -16,8 +16,8 @@ import { Resource } from '../../../services/api-service';
 export class InternalHomePage {
   private router = inject(Router);
 
-  async navigate(url: string) {
-    await this.router.navigate(["internal", url])
+  async navigate(...parts: string[]) {
+    await this.router.navigate(["internal"].concat(parts))
   }
 
   public isBarcodeOpen = signal<boolean>(false);

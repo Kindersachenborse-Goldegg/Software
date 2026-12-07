@@ -1,0 +1,16 @@
+<fullscreen-spinner [resource]="fullscreenResource()" />
+<form [formRoot]="form" class="form">
+    <barcode-input label="Barcode" inputId="barcode" autocomplete="off" [formField2]="form.barcode"
+        (submit)="submit()"></barcode-input>
+    <error-list [form]="form" />
+    <custom-button class="success">
+        <spinner [resource]="resource()" /> Verkaufen
+    </custom-button>
+</form>
+
+<main>
+    <h3>Zu Bezahlen: {{ sum() | currency: "EUR" : "symbol" : "1.2-2" : undefined}}</h3>
+    @if(receiptModel() !== null) {
+    <article-list [config]="config" [items]="receiptModel()!.items" />
+    }
+</main>

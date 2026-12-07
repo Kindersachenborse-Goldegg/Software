@@ -127,5 +127,19 @@ export class ApiService {
 
     return this._observableToResource<T, U>(response, defaultValue, expectedErrorCodes);
   }
+
+  /**
+   * delete a resource of type T
+   * see post in {@link ApiService}
+   */
+  public delete<T, U = T>(url: string, defaultValue: U, expectedErrorCodes?: ErrorCodes, params?: HttpParams | Record<string, string | number | boolean | readonly (string | number | boolean)[]> | undefined): Observable<Resource<T, U>> {
+    const response = this.httpClient.delete<T>(BASE_URL + url, {
+      observe: 'response',
+      cache: "no-cache",
+      params: params
+    })
+
+    return this._observableToResource<T, U>(response, defaultValue, expectedErrorCodes);
+  }
 }
 

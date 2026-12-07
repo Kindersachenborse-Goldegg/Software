@@ -36,7 +36,8 @@ export class InternalSearchPage {
 
       STATE.deleted,
 
-      LINK.list
+      LINK.list,
+      LINK.receipt
     ]
   }
 

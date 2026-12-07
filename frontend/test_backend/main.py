@@ -100,6 +100,11 @@ class InternalPartialListModel(BaseModel):
     itemCount: int
     user: UserModel
 
+class PartialReceiptModel(BaseModel):
+    id: int
+    note: str
+    total: float
+
 class InternalItemModel(BaseModel):
     name: str
     size: str | None
@@ -109,6 +114,19 @@ class InternalItemModel(BaseModel):
     barcode: int
     positionInList: int
     list: InternalPartialListModel
+    receipt: PartialReceiptModel | None
+
+
+
+class VoucherModel(BaseModel):
+    id: int
+    discount: float
+
+class ReceiptModel(BaseModel):
+    id: int
+    note: str
+    vouchers: List[VoucherModel]
+    items: List[InternalItemModel]
 
 def readToken(header: Annotated[str, Depends(readHeader)]) -> UserModel:
     userid = int(header.split(" ", maxsplit=1)[1])
@@ -200,6 +218,54 @@ lists = [ListModel(id=0, userId=0, name="Apfel 1", maxItemCount=60, items=[]),
             ItemModel(name="T-Shirt", size="S", price=5, barcode=1234567891200, positionInList=1, deleted=False, imported=False)
         ])]
 
+def _to_internal_item(item: ItemModel) -> InternalItemModel:
+    list = None
+    for l in lists:
+        total = 0
+        imported = 0
+        for i in l.items:
+            if i.barcode == item.barcode:
+                list = l
+
+            if i.imported:
+                imported += 1
+            if not i.deleted:
+                total += 1
+
+        if list is not None:
+            break
+    if list is None:
+        raise ValueError("item in no list")
+
+    user = None
+    for u in users:
+        if u.id == list.userId:
+            user = u
+
+    if user is None:
+        raise ValueError("user not found")
+
+    partialList = InternalPartialListModel(name=list.name, id=list.id, maxItemCount=list.maxItemCount, importedCount=imported, itemCount=total, user=user)
+
+    receipt = None
+    for r in receipts:
+        for i in r.items:
+            if i.barcode == item.barcode:
+                receipt = r
+                break
+
+    partialReceipt = None
+    if receipt is not None:
+        total = 0.0
+        for i in receipt.items:
+            total += item.price
+
+        for v in receipt.vouchers:
+            total -= v.discount
+        partialReceipt = PartialReceiptModel(id=receipt.id, note=receipt.note, total=total)
+    
+    return InternalItemModel(**item.model_dump(), list=partialList, receipt=partialReceipt)
+
 @app.get("/api/list")
 async def get_my_lists(user: Token) -> List[ListModel]:
     if user.role != "seller":
@@ -281,34 +347,18 @@ async def getCurrentUser(user: Token) -> UserModel:
 
 @app.post("/api/internal/import")
 async def importItem(model: ImportModel, response: Response) -> InternalItemModel:
-    importedItem = None
     for list in lists:
-        importedCount = 0
-        itemCount = 0
         for item in list.items:
             if item.barcode == model.barcode:
-                importedItem = item
-            if item.imported:
-                importedCount += 1
-            if not item.deleted:
-                itemCount += 1
-        if importedItem is not None:
-            break
+                if item.imported:
+                    response.status_code = 306
+                if item.deleted:
+                    response.status_code = 410
 
-    if importedItem:
-        item = importedItem
-        if item.imported:
-            response.status_code = 306
-        if item.deleted:
-            response.status_code = 410
+                if not item.imported and not item.deleted:
+                    item.imported = True
 
-        if not item.imported and not item.deleted:
-            importedCount += 1
-            item.imported = True
-        
-        user = [user for user in users if user.id == list.userId][0]
-        list = InternalPartialListModel(id=list.id, name=list.name, maxItemCount=list.maxItemCount, user=user, itemCount=itemCount, importedCount=importedCount)
-        return InternalItemModel(**item.model_dump(), list=list)
+                return _to_internal_item(item)
 
     raise HTTPException(
             status_code=404,
@@ -317,25 +367,77 @@ async def importItem(model: ImportModel, response: Response) -> InternalItemMode
                 
 
 @app.get("/api/internal/search")
-async def importItem(query: str) -> List[InternalItemModel]:
+async def searchItem(query: str) -> List[InternalItemModel]:
     res = []
     for list in lists:
         for item in list.items:
             if item.name.lower().startswith(query.lower()):
-                user = [user for user in users if user.id == list.userId][0]
-                list2 = InternalPartialListModel(id=list.id, name=list.name, maxItemCount=list.maxItemCount, user=user, itemCount=-1, importedCount=-2)
-                res.append(InternalItemModel(**item.model_dump(), list=list2))
+                res.append(_to_internal_item(item))
                 continue
 
             if item.size and item.size.lower().startswith(query.lower()):
-                user = [user for user in users if user.id == list.userId][0]
-                list2 = InternalPartialListModel(id=list.id, name=list.name, maxItemCount=list.maxItemCount, user=user, itemCount=-1, importedCount=-2)
-                res.append(InternalItemModel(**item.model_dump(), list=list2))
+                res.append(_to_internal_item(item))
                 continue
 
             if str(item.barcode).lower().startswith(query.lower()):
-                user = [user for user in users if user.id == list.userId][0]
-                list2 = InternalPartialListModel(id=list.id, name=list.name, maxItemCount=list.maxItemCount, user=user, itemCount=-1, importedCount=-2)
-                res.append(InternalItemModel(**item.model_dump(), list=list2))
+                res.append(_to_internal_item(item))
                 continue
     return res
+
+receipts: List[ReceiptModel] = []
+
+@app.post("/api/internal/receipt")
+async def createNewReceipt() -> ReceiptModel:
+    receipt = ReceiptModel(id=len(receipts), note="", vouchers=[], items=[])
+    receipts.append(receipt)
+    return receipt
+
+@app.post("/api/internal/receipt/{id}")
+async def sellItem(id: int, body: ImportModel) -> ReceiptModel:
+    receipt = [r for r in receipts if r.id == id]
+    if not receipt:
+        raise HTTPException(status_code=501, detail="receipt not found")
+
+    receipt = receipt[0]
+
+    for r in receipts:
+        for i in r.items:
+            if i.barcode == body.barcode:
+                raise HTTPException(status_code=306, detail="item already sold")
+
+    for l in lists:
+        for i in l.items:
+            if i.barcode == body.barcode:
+                if not i.imported:
+                    raise HTTPException(status_code=410, detail="item not imported")
+
+                receipt.items.append(_to_internal_item(i))
+                return receipt
+
+    raise HTTPException(status_code=404, detail="item not found")
+
+@app.delete("/api/internal/receipt/{id}/{barcode}")
+async def sellItem(id: int, barcode: int) -> ReceiptModel:
+    receipt = [r for r in receipts if r.id == id]
+    if not receipt:
+        raise HTTPException(status_code=501, detail="receipt not found")
+
+    receipt = receipt[0]
+
+    item = None
+    for i in receipt.items:
+        if i.barcode == barcode:
+            item = i
+    if item is not None:
+        receipt.items.remove(item)
+        return receipt
+
+    raise HTTPException(status_code=410, detail="item not found in this receipt")
+
+@app.get("/api/internal/receipt/{id}")
+async def getReceipt(id: int) -> ReceiptModel:
+    receipt = [r for r in receipts if r.id == id]
+    if not receipt:
+        raise HTTPException(status_code=501, detail="receipt not found")
+
+    return receipt[0]
