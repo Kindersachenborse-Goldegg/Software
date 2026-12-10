@@ -1,7 +1,9 @@
 import logging
 import smtplib
 from email.message import EmailMessage
-from typing import Protocol
+from typing import Annotated, Protocol
+
+from fastapi import Depends
 
 from app.config import Settings, get_settings
 
@@ -42,3 +44,6 @@ def get_mailer() -> Mailer:
     if settings.smtp_host:
         return SmtpMailer(settings)
     return LoggingMailer()
+
+
+OutgoingMail = Annotated[Mailer, Depends(get_mailer)]

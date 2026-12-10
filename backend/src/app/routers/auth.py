@@ -8,10 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_db
-from app.security import CurrentUser
-from app.core.mail import Mailer, get_mailer
+from app.mail import OutgoingMail
 from app.security import (
     DUMMY_HASH,
+    CurrentUser,
     create_access_token,
     create_password_reset_token,
     decode_password_reset_token,
@@ -33,7 +33,6 @@ router = APIRouter(tags=["auth"])
 
 Db = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
-OutgoingMail = Annotated[Mailer, Depends(get_mailer)]
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
