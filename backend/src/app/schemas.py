@@ -95,7 +95,6 @@ class ItemCreate(CamelModel):
     description: str | None = Field(default=None, max_length=255)
     price: Price
     size: str | None = Field(default=None, max_length=255)
-    color: str | None = Field(default=None, max_length=255)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -103,7 +102,7 @@ class ItemCreate(CamelModel):
         # min_length runs after this, so a name of only spaces is rejected
         return _strip(value)
 
-    @field_validator("description", "size", "color", mode="before")
+    @field_validator("description", "size", mode="before")
     @classmethod
     def strip_optional(cls, value: object) -> object:
         return _blank_to_none(value)
@@ -118,7 +117,6 @@ class ItemUpdate(CamelModel):
     description: str | None = Field(default=None, max_length=255)
     price: Price | None = None
     size: str | None = Field(default=None, max_length=255)
-    color: str | None = Field(default=None, max_length=255)
     deleted: bool | None = None
 
 
@@ -129,7 +127,6 @@ class ItemRead(CamelModel):
     description: str | None
     price: Price
     size: str | None
-    color: str | None
     barcode: str | None
     deleted: bool
     sold_at: datetime | None

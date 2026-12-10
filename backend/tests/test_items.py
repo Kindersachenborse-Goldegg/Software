@@ -25,7 +25,7 @@ def test_add_item_returns_the_whole_list(client: TestClient):
     _, token = register_and_login(client)
     list_id = create_list(client, token)[0]["id"]
 
-    body = add_item(client, token, list_id, description="blau", color="   ")
+    body = add_item(client, token, list_id, description="blau")
     item = body["items"][0]
 
     assert body["id"] == list_id

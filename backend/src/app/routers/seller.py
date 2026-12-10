@@ -145,7 +145,6 @@ def add_item(
             description=data.description,
             price=data.price,
             size=data.size,
-            color=data.color,
             barcode=generate_ean13(db),
         )
     )
