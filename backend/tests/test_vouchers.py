@@ -39,24 +39,24 @@ def test_voucher_reduces_the_sale_once(client, db):
     assert created.json()["code"] == "AB12"
     assert created.json()["redeemedAt"] is None
 
-    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
     for barcode in (*barcodes, "ab12"):
         assert (
             client.post(
-                f"/api/internal/sale/{sale_id}/sell",
+                f"/api/internal/receipt/{sale_id}",
                 json={"barcode": barcode},
                 headers=auth(staff),
             ).status_code
             == 200
         )
-    body = client.get(f"/api/internal/sale/{sale_id}", headers=auth(staff)).json()
+    body = client.get(f"/api/internal/receipt/{sale_id}", headers=auth(staff)).json()
     assert body["total"] == 15
     assert body["discount"] == 3
     assert body["due"] == 12
     assert [row["code"] for row in body["vouchers"]] == ["AB12"]
 
     again = client.post(
-        f"/api/internal/sale/{sale_id}/sell",
+        f"/api/internal/receipt/{sale_id}",
         json={"barcode": "AB12"},
         headers=auth(staff),
     )
@@ -79,25 +79,25 @@ def test_voucher_comes_off_the_sale_and_cannot_be_reused(client, db):
         == 201
     )
 
-    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
     for barcode in (*barcodes, "gross"):
         assert (
             client.post(
-                f"/api/internal/sale/{sale_id}/sell",
+                f"/api/internal/receipt/{sale_id}",
                 json={"barcode": barcode},
                 headers=auth(staff),
             ).status_code
             == 200
         )
-    sold = client.get(f"/api/internal/sale/{sale_id}", headers=auth(staff))
+    sold = client.get(f"/api/internal/receipt/{sale_id}", headers=auth(staff))
     assert sold.json()["total"] == 8
     assert sold.json()["discount"] == 50
     assert sold.json()["due"] == -42
 
     _, more = _imported_barcodes(client, seller, staff, ["Noch"])
-    other = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    other = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
     reused = client.post(
-        f"/api/internal/sale/{other}/sell",
+        f"/api/internal/receipt/{other}",
         json={"barcode": "GROSS"},
         headers=auth(staff),
     )
@@ -111,9 +111,9 @@ def test_unknown_or_bad_voucher_does_not_sell(client, db):
     staff = _staff(client, db, "gutschein-kasse3@example.com")
     _, barcodes = _imported_barcodes(client, seller, staff, ["Hose"])
 
-    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
     missing = client.post(
-        f"/api/internal/sale/{sale_id}/sell",
+        f"/api/internal/receipt/{sale_id}",
         json={"barcode": "NEIN"},
         headers=auth(staff),
     )
@@ -123,7 +123,7 @@ def test_unknown_or_bad_voucher_does_not_sell(client, db):
 
     assert (
         client.post(
-            f"/api/internal/sale/{sale_id}/sell",
+            f"/api/internal/receipt/{sale_id}",
             json={"barcode": "a"},
             headers=auth(staff),
         ).status_code

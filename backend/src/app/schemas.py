@@ -236,19 +236,22 @@ class InternalItem(CamelModel):
     list: InternalList
 
 
-class SaleOverview(CamelModel):
+class ReceiptRef(CamelModel):
     id: int
-    created_at: datetime
+    note: str
     total: Money
-    discount: Money
-    due: SignedMoney
-    note: str | None = None
 
 
-class SaleLine(InternalItem):
+class ReceiptItem(InternalItem):
     imported: bool
     returned: bool
-    sale: SaleOverview | None = None
+    receipt: ReceiptRef | None = None
+
+
+class ReceiptVoucher(CamelModel):
+    id: int
+    code: str
+    discount: Price
 
 
 class ScanBarcode(CamelModel):
@@ -280,6 +283,11 @@ class SaleNoteUpdate(CamelModel):
         return _blank_to_none(value)
 
 
-class SaleRead(SaleOverview):
-    items: list[SaleLine]
-    vouchers: list[VoucherRead]
+class ReceiptRead(CamelModel):
+    id: int
+    note: str
+    total: Money
+    discount: Money
+    due: SignedMoney
+    items: list[ReceiptItem]
+    vouchers: list[ReceiptVoucher]

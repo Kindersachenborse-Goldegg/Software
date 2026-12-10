@@ -19,10 +19,10 @@ def test_audit_records_import_sale_and_voucher(client, db):
         ).status_code
         == 201
     )
-    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
     assert (
         client.post(
-            f"/api/internal/sale/{sale_id}/sell",
+            f"/api/internal/receipt/{sale_id}",
             json={"barcode": barcodes[0]},
             headers=auth(staff),
         ).status_code
@@ -30,7 +30,7 @@ def test_audit_records_import_sale_and_voucher(client, db):
     )
     assert (
         client.post(
-            f"/api/internal/sale/{sale_id}/sell",
+            f"/api/internal/receipt/{sale_id}",
             json={"barcode": "AUDIT1"},
             headers=auth(staff),
         ).status_code

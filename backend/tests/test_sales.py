@@ -42,14 +42,14 @@ def test_sale_create_scan_and_note(client: TestClient, db: Session):
     staff = _staff(client, db, "kasse@example.com")
     _, barcodes = _imported_barcodes(client, seller, staff, ["Hose", "Shirt"])
 
-    created = client.post("/api/internal/sale/create", headers=auth(staff))
+    created = client.post("/api/internal/receipt", headers=auth(staff))
     assert created.status_code == 201
     sale_id = created.json()["id"]
     assert created.json()["total"] == 0
     assert created.json()["items"] == []
 
     first = client.post(
-        f"/api/internal/sale/{sale_id}/sell",
+        f"/api/internal/receipt/{sale_id}",
         json={"barcode": barcodes[0]},
         headers=auth(staff),
     )
@@ -59,7 +59,7 @@ def test_sale_create_scan_and_note(client: TestClient, db: Session):
     assert [row["name"] for row in first.json()["items"]] == ["Hose"]
 
     second = client.post(
-        f"/api/internal/sale/{sale_id}/sell",
+        f"/api/internal/receipt/{sale_id}",
         json={"barcode": barcodes[1]},
         headers=auth(staff),
     )
@@ -70,24 +70,37 @@ def test_sale_create_scan_and_note(client: TestClient, db: Session):
     assert body["due"] == 16
     assert [row["name"] for row in body["items"]] == ["Hose", "Shirt"]
     assert {row["barcode"] for row in body["items"]} == set(barcodes)
-    assert body["items"][0]["sale"]["id"] == sale_id
+    assert body["items"][0]["receipt"]["id"] == sale_id
+    assert body["items"][0]["receipt"]["total"] == 16
+
+    removed = client.delete(
+        f"/api/internal/receipt/{sale_id}/{barcodes[1]}", headers=auth(staff)
+    )
+    assert removed.status_code == 200
+    assert [row["name"] for row in removed.json()["items"]] == ["Hose"]
+    assert removed.json()["total"] == 8
+    gone = db.scalar(select(Item).where(Item.barcode == str(barcodes[1])))
+    assert gone is not None and gone.sold_at is None
+    missing = client.delete(
+        f"/api/internal/receipt/{sale_id}/{barcodes[1]}", headers=auth(staff)
+    )
+    assert missing.status_code == 409
+    assert missing.json()["detail"]
 
     noted = client.patch(
-        f"/api/internal/sale/{sale_id}",
+        f"/api/internal/receipt/{sale_id}",
         json={"note": "  Spende an Volksschule  "},
         headers=auth(staff),
     )
     assert noted.status_code == 200
     assert noted.json()["note"] == "Spende an Volksschule"
 
-    fetched = client.get(f"/api/internal/sale/{sale_id}", headers=auth(staff))
+    fetched = client.get(f"/api/internal/receipt/{sale_id}", headers=auth(staff))
     assert fetched.status_code == 200
     assert fetched.json()["note"] == "Spende an Volksschule"
 
-    stored = db.scalars(
-        select(Item).where(Item.barcode.in_([str(b) for b in barcodes]))
-    ).all()
-    assert all(row.sold_at is not None for row in stored)
+    kept = db.scalar(select(Item).where(Item.barcode == str(barcodes[0])))
+    assert kept is not None and kept.sold_at is not None
     edit = client.post(
         f"/api/item/{barcodes[0]}", json={"deleted": True}, headers=auth(seller)
     )
@@ -96,14 +109,14 @@ def test_sale_create_scan_and_note(client: TestClient, db: Session):
 
 @pytest.mark.parametrize(
     "setup,expected",
-    [("missing", 404), ("deleted", 410), ("plain", 409), ("sold", 409)],
+    [("missing", 404), ("deleted", 409), ("plain", 409), ("sold", 409)],
 )
 def test_sale_rejects_items_that_cannot_be_sold(
     client: TestClient, db: Session, setup: str, expected: int
 ):
     _, seller = register_and_login(client, f"{setup}@example.com")
     staff = _staff(client, db, f"kasse-{setup}@example.com")
-    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
 
     if setup == "missing":
         barcode = 1234567890123
@@ -121,14 +134,14 @@ def test_sale_rejects_items_that_cannot_be_sold(
             db.commit()
         elif setup == "sold":
             first = client.post(
-                f"/api/internal/sale/{sale_id}/sell",
+                f"/api/internal/receipt/{sale_id}",
                 json={"barcode": barcode},
                 headers=auth(staff),
             )
             assert first.status_code == 200
 
     response = client.post(
-        f"/api/internal/sale/{sale_id}/sell",
+        f"/api/internal/receipt/{sale_id}",
         json={"barcode": barcode},
         headers=auth(staff),
     )
@@ -141,10 +154,10 @@ def test_sale_rejects_items_that_cannot_be_sold(
 )
 def test_sale_rejects_a_bad_body(client: TestClient, db: Session, payload: dict):
     staff = _staff(client, db, "kasse-body@example.com")
-    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
 
     response = client.post(
-        f"/api/internal/sale/{sale_id}/sell", json=payload, headers=auth(staff)
+        f"/api/internal/receipt/{sale_id}", json=payload, headers=auth(staff)
     )
 
     assert response.status_code == 422
@@ -153,17 +166,14 @@ def test_sale_rejects_a_bad_body(client: TestClient, db: Session, payload: dict)
 def test_seller_and_stranger_cannot_sell(client: TestClient, db: Session):
     _, seller = register_and_login(client)
     staff = _staff(client, db, "kasse-role@example.com")
-    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
     _, barcodes = _imported_barcodes(client, seller, staff, ["Hose"])
 
-    assert (
-        client.post("/api/internal/sale/create", headers=auth(seller)).status_code
-        == 403
-    )
-    assert client.post("/api/internal/sale/create").status_code == 401
+    assert client.post("/api/internal/receipt", headers=auth(seller)).status_code == 403
+    assert client.post("/api/internal/receipt").status_code == 401
     assert (
         client.post(
-            f"/api/internal/sale/{sale_id}/sell",
+            f"/api/internal/receipt/{sale_id}",
             json={"barcode": barcodes[0]},
             headers=auth(seller),
         ).status_code
@@ -171,7 +181,7 @@ def test_seller_and_stranger_cannot_sell(client: TestClient, db: Session):
     )
     assert (
         client.post(
-            f"/api/internal/sale/{sale_id}/sell", json={"barcode": barcodes[0]}
+            f"/api/internal/receipt/{sale_id}", json={"barcode": barcodes[0]}
         ).status_code
         == 401
     )
@@ -228,7 +238,7 @@ def test_two_registers_cannot_sell_the_same_item():
 
             with TestClient(app) as local:
                 return local.post(
-                    f"/api/internal/sale/{sid}/sell",
+                    f"/api/internal/receipt/{sid}",
                     json={"barcode": 2000000000022},
                     headers={"Authorization": f"Bearer {token}"},
                 ).status_code

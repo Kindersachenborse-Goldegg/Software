@@ -14,13 +14,13 @@ from app.schemas import (
     ImportItem,
     InternalItem,
     InternalList,
-    SaleLine,
+    ReceiptItem,
+    ReceiptRead,
+    ReceiptRef,
+    ReceiptVoucher,
     SaleNoteUpdate,
-    SaleOverview,
-    SaleRead,
     ScanBarcode,
     UserRead,
-    VoucherRead,
 )
 from app.security import InternalUser
 
@@ -106,23 +106,20 @@ def _money(value: Decimal) -> Decimal:
     return value.quantize(CENT)
 
 
-def _sale_overview(sale: Sale | None) -> SaleOverview | None:
+def _note(value: str | None) -> str:
+    return value or ""
+
+
+def _receipt_ref(sale: Sale | None) -> ReceiptRef | None:
     if sale is None:
         return None
-    return SaleOverview(
-        id=sale.id,
-        created_at=sale.created_at,
-        total=sale.total,
-        discount=sale.discount,
-        due=_money(sale.total - sale.discount),
-        note=sale.note,
-    )
+    return ReceiptRef(id=sale.id, note=_note(sale.note), total=sale.total)
 
 
-def _sale_line(item: Item, sale_list: List, max_items: int) -> SaleLine:
+def _receipt_item(item: Item, sale_list: List, max_items: int) -> ReceiptItem:
     base = _internal_item(item, sale_list, max_items)
     sale = item.sale_item.sale if item.sale_item is not None else None
-    return SaleLine(
+    return ReceiptItem(
         name=base.name,
         size=base.size,
         price=base.price,
@@ -132,11 +129,11 @@ def _sale_line(item: Item, sale_list: List, max_items: int) -> SaleLine:
         list=base.list,
         imported=item.imported,
         returned=item.returned,
-        sale=_sale_overview(sale),
+        receipt=_receipt_ref(sale),
     )
 
 
-def _sale_response(db: Session, sale_id: int, max_items: int) -> SaleRead:
+def _receipt_response(db: Session, sale_id: int, max_items: int) -> ReceiptRead:
     sale = db.scalar(
         select(Sale)
         .where(Sale.id == sale_id)
@@ -156,22 +153,23 @@ def _sale_response(db: Session, sale_id: int, max_items: int) -> SaleRead:
         )
     )
     if sale is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Verkauf nicht gefunden")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rechnung nicht gefunden")
     ordered_items = sorted(sale.items, key=lambda line: line.id)
     ordered_vouchers = sorted(sale.vouchers, key=lambda voucher: voucher.id)
-    overview = _sale_overview(sale)
-    assert overview is not None
-    return SaleRead(
-        id=overview.id,
-        created_at=overview.created_at,
-        total=overview.total,
-        discount=overview.discount,
-        due=overview.due,
-        note=overview.note,
+    return ReceiptRead(
+        id=sale.id,
+        note=_note(sale.note),
+        total=sale.total,
+        discount=sale.discount,
+        due=_money(sale.total - sale.discount),
         items=[
-            _sale_line(line.item, line.item.list, max_items) for line in ordered_items
+            _receipt_item(line.item, line.item.list, max_items)
+            for line in ordered_items
         ],
-        vouchers=[VoucherRead.model_validate(row) for row in ordered_vouchers],
+        vouchers=[
+            ReceiptVoucher(id=row.id, code=row.code, discount=row.value)
+            for row in ordered_vouchers
+        ],
     )
 
 
@@ -179,7 +177,9 @@ def _sell_item(
     db: Session, sale: Sale, item: Item, actor_id: int, now: datetime
 ) -> None:
     if item.deleted:
-        raise HTTPException(410, "Artikel wurde vom Verkäufer gelöscht")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Artikel wurde vom Verkäufer gelöscht"
+        )
     if not item.imported:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Artikel wurde noch nicht angenommen"
@@ -224,48 +224,92 @@ def _redeem_voucher(
     )
 
 
-@router.post("/sale/create", status_code=status.HTTP_201_CREATED)
-def create_sale(user: InternalUser, db: Db, settings: AppSettings) -> SaleRead:
+def _unsell_item(db: Session, sale: Sale, item: Item, actor_id: int) -> None:
+    line = db.scalar(
+        select(SaleItem)
+        .where(SaleItem.sale_id == sale.id, SaleItem.item_id == item.id)
+        .with_for_update()
+    )
+    if line is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Artikel nicht in dieser Rechnung enthalten"
+        )
+    item.sold_at = None
+    sale.total = _money(sale.total - line.price)
+    db.delete(line)
+    record_audit(
+        db,
+        actor_id,
+        "sale",
+        "sale",
+        sale.id,
+        f"Verkauf {sale.id}, Artikel {item.barcode} storniert ({line.price})",
+    )
+
+
+def _unredeem_voucher(db: Session, sale: Sale, barcode: str, actor_id: int) -> None:
+    voucher = db.scalar(
+        select(Voucher).where(Voucher.code == barcode).with_for_update()
+    )
+    if voucher is None or voucher.sale_id != sale.id:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Artikel nicht in dieser Rechnung enthalten"
+        )
+    sale.discount = _money(sale.discount - voucher.value)
+    voucher.redeemed_at = None
+    voucher.sale_id = None
+    record_audit(
+        db,
+        actor_id,
+        "voucher",
+        "voucher",
+        voucher.id,
+        f"Gutschein {voucher.code} von Verkauf {sale.id} storniert",
+    )
+
+
+@router.post("/receipt", status_code=status.HTTP_201_CREATED)
+def create_sale(user: InternalUser, db: Db, settings: AppSettings) -> ReceiptRead:
     sale = Sale(actor_id=user.id, total=Decimal("0.00"), discount=Decimal("0.00"))
     db.add(sale)
     db.commit()
-    return _sale_response(db, sale.id, settings.max_items_per_list)
+    return _receipt_response(db, sale.id, settings.max_items_per_list)
 
 
-@router.get("/sale/{sale_id}")
+@router.get("/receipt/{sale_id}")
 def get_sale(
     sale_id: int, user: InternalUser, db: Db, settings: AppSettings
-) -> SaleRead:
-    return _sale_response(db, sale_id, settings.max_items_per_list)
+) -> ReceiptRead:
+    return _receipt_response(db, sale_id, settings.max_items_per_list)
 
 
-@router.patch("/sale/{sale_id}")
+@router.patch("/receipt/{sale_id}")
 def update_sale_note(
     sale_id: int,
     data: SaleNoteUpdate,
     user: InternalUser,
     db: Db,
     settings: AppSettings,
-) -> SaleRead:
+) -> ReceiptRead:
     sale = db.get(Sale, sale_id)
     if sale is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Verkauf nicht gefunden")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rechnung nicht gefunden")
     sale.note = data.note
     db.commit()
-    return _sale_response(db, sale_id, settings.max_items_per_list)
+    return _receipt_response(db, sale_id, settings.max_items_per_list)
 
 
-@router.post("/sale/{sale_id}/sell")
+@router.post("/receipt/{sale_id}")
 def scan_into_sale(
     sale_id: int,
     data: ScanBarcode,
     user: InternalUser,
     db: Db,
     settings: AppSettings,
-) -> SaleRead:
+) -> ReceiptRead:
     sale = db.scalar(select(Sale).where(Sale.id == sale_id).with_for_update())
     if sale is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Verkauf nicht gefunden")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rechnung nicht gefunden")
 
     now = datetime.now(UTC)
     item = db.scalar(select(Item).where(Item.barcode == data.barcode).with_for_update())
@@ -275,4 +319,31 @@ def scan_into_sale(
         _redeem_voucher(db, sale, data.barcode, user.id, now)
 
     db.commit()
-    return _sale_response(db, sale.id, settings.max_items_per_list)
+    return _receipt_response(db, sale.id, settings.max_items_per_list)
+
+
+@router.delete("/receipt/{sale_id}/{barcode}")
+def remove_from_sale(
+    sale_id: int,
+    barcode: str,
+    user: InternalUser,
+    db: Db,
+    settings: AppSettings,
+) -> ReceiptRead:
+    # a scan commits sold_at immediately, so a wrong beep has to be reversible
+    cleaned = barcode.strip().upper()
+    if not cleaned:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Barcode ungültig")
+
+    sale = db.scalar(select(Sale).where(Sale.id == sale_id).with_for_update())
+    if sale is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rechnung nicht gefunden")
+
+    item = db.scalar(select(Item).where(Item.barcode == cleaned).with_for_update())
+    if item is not None:
+        _unsell_item(db, sale, item, user.id)
+    else:
+        _unredeem_voucher(db, sale, cleaned, user.id)
+
+    db.commit()
+    return _receipt_response(db, sale.id, settings.max_items_per_list)
