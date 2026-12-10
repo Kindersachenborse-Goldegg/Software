@@ -27,8 +27,7 @@ uv run alembic revision --autogenerate -m "add seller table"
 uv run alembic downgrade -1
 ```
 
-New models must be imported in `src/app/models/__init__.py`,
-otherwise autogenerate doesn't see them.
+New models live in `src/app/models.py`, otherwise autogenerate doesn't see them.
 
 ## Tests
 
