@@ -42,3 +42,41 @@ header {
         }
     }
 }
+
+@media screen and (min-width: 992px) {
+    :host {
+        width: 100dvw;
+        height: 100dvh;
+        justify-content: center;
+        align-items: center;
+
+        & .center-piece {
+            display: flex;
+            padding: var(--margin);
+            border: 1px solid var(--bg-text-muted);
+            border-radius: 0.75rem;
+            border-radius: var(--border-radius);
+
+            & header {
+                & .stack {
+                    height: 100%;
+
+                    & h1 {
+                        backdrop-filter: unset;
+                    }
+
+                    & img {
+                        height: 100%;
+                        object-fit: cover;
+                    }
+                }
+            }
+
+            & .form {
+                margin-right: 0;
+                margin-top: 0;
+                margin-bottom: 0;
+            }
+        }
+    }
+}

@@ -10,7 +10,7 @@ dhcp-option=option:router,{{ gateway_ip }}
 
 # default dns = self
 dhcp-option=option:dns-server,{{ server_ip }}
-dhcp-option=114,http://{{ authorative_fqdn }}:80/.well-known/captive-portal
+
 
 auth-server={{ authorative_zone }}
 auth-zone={{ authorative_zone }}

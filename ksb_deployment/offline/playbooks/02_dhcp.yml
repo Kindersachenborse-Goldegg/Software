@@ -6,6 +6,7 @@
   vars:
     ansible_user: "{{ server_user }}"
     ansible_become_password: "{{ server_password }}"
+    ansible_host: "{{ server_ip }}"
 
   tasks:
     - name: install dnsmasq
@@ -33,6 +34,8 @@
       notify: restart nic
 
     - name: "LOCAL set to auto"
+      vars:
+        ansible_host: "localhost"
       delegate_to: localhost
       nmcli:
         conn_name: "Wired connection 1"
@@ -102,6 +105,12 @@
       ufw:
         state: enabled
 
+    - name: create /etc/ksb
+      become: true
+      file:
+        path: "/etc/ksb"
+        state: directory
+
     - name: install nginx
       become: true
       apt:
@@ -113,6 +122,145 @@
       template:
         src: "../files/nginx.conf.j2"
         dest: "/etc/nginx/nginx.conf"
+      notify: nginx changed
+
+    - name: copy fullchain.pem
+      become: true
+      template:
+        src: "../files/fullchain.pem"
+        dest: "/etc/ksb/cert.pem"
+      notify: nginx changed
+
+    - name: copy privkey.pem
+      become: true
+      template:
+        src: "../files/privkey.pem"
+        dest: "/etc/ksb/privkey.pem"
+      notify: nginx changed
+
+    - name: install git
+      become: true
+      apt:
+        name: git
+        state: present
+
+    - name: install pip
+      become: true
+      apt:
+        name: python3-pip
+        state: present
+
+    - name: install uv
+      pip:
+        name: uv
+        state: present
+        extra_args: "--break-system-packages"
+
+    - name: install postgres
+      become: true
+      apt:
+        name: postgresql
+        state: present
+      notify: restart postgres
+
+    - name: enable postgres
+      become: true
+      systemd:
+        name: postgresql
+        enabled: true
+        state: started
+
+    - name: install psycopg2
+      become: true
+      apt:
+        name: python3-psycopg2
+        state: present
+
+    - name: create user
+      become: true
+      become_user: postgres
+      community.postgresql.postgresql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_pass }}"
+
+    - name: create database
+      become: true
+      become_user: postgres
+      community.postgresql.postgresql_db:
+        name: "{{ db_db }}"
+        owner: "{{ db_user }}"
+
+    - name: Grant connection access to the user
+      become: true
+      community.postgresql.postgresql_pg_hba:
+        dest: /etc/postgresql/17/main/pg_hba.conf
+        contype: host
+        users: "{{ db_user }}"
+        databases: "{{ db_db }}"
+        source: 127.0.0.1
+      notify: restart postgres
+
+    - name: clone the git repo
+      git:
+        repo: "https://github.com/Kindersachenborse-Goldegg/Software.git"
+        dest: ~/Software
+      register: git_clone
+
+    - name: install npm
+      become: true
+      apt:
+        name: npm
+        state: present
+
+    - name: install npm dependencies
+      community.general.npm:
+        path: ~/Software/frontend/
+        ci: true
+      when: git_clone.changed
+
+    - name: npm run build
+      command:
+        chdir: ~/Software/frontend/
+        cmd: "npm run build"
+      when: git_clone.changed
+
+    - name: copy built files
+      become: true
+      copy:
+        remote_src: true
+        src: "/home/{{ server_user }}/Software/frontend/dist/frontend/browser/"
+        dest: /var/www/html/
+
+    - name: uv sync
+      command:
+        chdir: ~/Software/backend
+        cmd: "/home/{{ server_user }}/.local/bin/uv sync"
+      when: git_clone.changed
+
+    - name: copy .env
+      template:
+        src: ../files/env
+        dest: ~/Software/backend/.env
+
+    - name: alembic upgrade
+      command:
+        chdir: ~/Software/backend
+        cmd: "/home/{{ server_user }}/.local/bin/uv run alembic upgrade head"
+      #when: git_clone.changed
+
+    - name: copy systemd service
+      become: true
+      template:
+        src: ../files/systemd.service.j2
+        dest: /etc/systemd/system/ksb-backend.service
+
+    - name: enable ksb-backend
+      become: true
+      systemd_service:
+        daemon_reload: true
+        name: ksb-backend
+        enabled: true
+        state: started
 
   handlers:
     - name: test dnsmasq
@@ -127,6 +275,19 @@
         enabled: true
         state: restarted
       listen: config changed
+
+    - name: test nginx
+      become: true
+      command: "nginx -t"
+      listen: nginx changed
+
+    - name: reload nginx
+      become: true
+      systemd:
+        name: nginx
+        enabled: true
+        state: reloaded
+      listen: nginx changed
 
     - name: restart nic
       become: true
@@ -152,4 +313,11 @@
       become: true
       systemd_service:
         name: ufw
+        state: restarted
+
+    - name: restart postgres
+      become: true
+      systemd:
+        name: postgresql
+        enabled: true
         state: restarted

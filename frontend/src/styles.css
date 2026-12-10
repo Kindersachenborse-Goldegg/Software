@@ -239,6 +239,7 @@ main {
     /*margin-top: 2rem;*/
     margin-left: var(--margin);
     margin-right: var(--margin);
+    max-width: 25rem;
 }
 
 form.form .row {

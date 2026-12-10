@@ -1,0 +1,11 @@
+DATABASE_URL=postgresql+psycopg://{{ db_user }}:{{ db_pass }}@localhost:5432/{{ db_db }}
+MAX_USERS=200
+NICKNAME_WORDS=["Apfel", "Birne"]
+MAX_LISTS_PER_SELLER=3
+MAX_ITEMS_PER_LIST=100
+SECRET_KEY={{ secret_key }}
+ACCESS_TOKEN_EXPIRE_MINUTES=480
+PUBLIC_APP_URL=https://{{ authorative_fqdn }}
+# PASSWORD_RESET_EXPIRE_MINUTES=120
+# real mail needs SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM.
+# without SMTP_HOST the reset link is only written to the log.

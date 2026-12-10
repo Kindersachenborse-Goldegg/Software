@@ -15,3 +15,9 @@ cidr: /24
 
 dhcp_lower: 192.168.0.10
 dhcp_upper: 192.168.0.254
+
+db_user: ksb
+db_pass: ksb
+db_db: ksb
+
+secret_key: this-is-a-test-secret-key-and-again-this-is-a-test-secret-key

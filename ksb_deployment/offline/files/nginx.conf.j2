@@ -1,4 +1,4 @@
-user  www;
+user  www-data;
 worker_processes  auto;
 
 error_log  /var/log/nginx/error.log warn;
@@ -26,25 +26,17 @@ http {
 
     server {
         listen 80;
-
-        location / {
-            default_type application/captive+json;
-            return 403;
-        }
-    }
-
-    server {
         listen 443 ssl;
   
-        ssl_certificate  /cert/fullchain.pem;
-        ssl_certificate_key /cert/privkey.pem;
+        ssl_certificate  /etc/ksb/cert.pem;
+        ssl_certificate_key /etc/ksb/privkey.pem;
 
         location /api/ {
             proxy_pass http://localhost:8000/api/;
         }
 
         location / {
-            root   /www;
+            root   /var/www/html;
             index  index.html index.htm;
             try_files $uri $uri/ /index.html;
         }

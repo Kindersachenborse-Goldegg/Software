@@ -206,7 +206,7 @@ def _sell_item(
             status.HTTP_409_CONFLICT, "Artikel wurde noch nicht angenommen"
         )
     if item.sold_at is not None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Artikel ist bereits verkauft")
+        raise HTTPException(status.HTTP_410_GONE, "Artikel ist bereits verkauft")
     item.sold_at = now
     db.add(SaleItem(sale_id=sale.id, item_id=item.id, price=item.price))
     sale.total = _money(sale.total + item.price)

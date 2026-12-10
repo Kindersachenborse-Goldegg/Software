@@ -61,10 +61,9 @@ export class InternalService {
             null,
             item,
             {
-                501: "Rechnung nicht gefunden",
-                404: "Artikel nicht gefunden",
-                410: "Artikel wurde nicht importiert",
-                306: "Artikel bereits verkauft"
+                404: "Rechnung/Artikel nicht gefunden",
+                409: "Artikel wurde nicht importiert",
+                410: "Artikel bereits verkauft"
             });
 
         return resource;
