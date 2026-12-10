@@ -1,6 +1,7 @@
 from sqlalchemy import select
 
 from app.models import Item, User, Voucher
+from app.printing import is_valid_ean13
 from tests.conftest import auth, register_and_login
 from tests.test_items import add_item
 from tests.test_lists import create_list
@@ -129,6 +130,20 @@ def test_unknown_or_bad_voucher_does_not_sell(client, db):
         ).status_code
         == 404
     )
+
+
+def test_admin_can_create_a_voucher_without_a_code(client, db):
+    admin = _admin(client, db, "admin-code@example.com")
+    created = client.post("/api/admin/vouchers", json={"value": 4}, headers=auth(admin))
+    assert created.status_code == 201
+    assert is_valid_ean13(created.json()["code"])
+
+    blank = client.post(
+        "/api/admin/vouchers", json={"code": "  ", "value": 4}, headers=auth(admin)
+    )
+    assert blank.status_code == 201
+    assert is_valid_ean13(blank.json()["code"])
+    assert blank.json()["code"] != created.json()["code"]
 
 
 def test_only_an_admin_can_create_a_voucher(client, db):

@@ -186,7 +186,9 @@ def _normalize_code(value: object) -> object:
 
 
 class VoucherCreate(CamelModel):
-    code: str = Field(min_length=4, max_length=32, pattern=r"^[A-Z0-9]+$")
+    code: str | None = Field(
+        default=None, min_length=4, max_length=32, pattern=r"^[A-Z0-9]+$"
+    )
     value: Price
 
     @field_validator("code", mode="before")
