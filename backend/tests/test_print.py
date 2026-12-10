@@ -38,6 +38,7 @@ def test_print_link_opens_without_a_token(client):
     assert "Hose" in page.text
     assert str(barcode) in page.text
     assert f'data-barcode="{barcode}"' in page.text
+    assert "<svg" in page.text
     assert '<tr class="deleted">' in page.text
     assert "Geloescht" in page.text
     assert f'data-barcode="{gone}"' not in page.text

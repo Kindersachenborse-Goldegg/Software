@@ -1,6 +1,5 @@
 import hashlib
 import hmac
-import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -9,16 +8,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import Settings, get_settings
-from app.db import (
-    LOCK_BARCODE,
-    LOCK_LIST_ITEMS,
-    LOCK_USER_LISTS,
-    advisory_lock,
-    get_db,
-)
+from app.db import LOCK_LIST_ITEMS, LOCK_USER_LISTS, advisory_lock, get_db
 from app.models import Item, List
 from app.present import seller_list
-from app.printing import render_print_html
+from app.printing import generate_ean13, render_print_html
 from app.schemas import ItemCreate, ItemDeleted, PrintLink, SellerList
 from app.security import SellerUser
 
@@ -65,15 +58,6 @@ def _active_count(db: Session, list_id: int) -> int:
         )
         or 0
     )
-
-
-def _new_barcode(db: Session) -> str:
-    # held until commit, so two creates can't take the same barcode
-    advisory_lock(db, LOCK_BARCODE)
-    while True:
-        code = str(secrets.randbelow(9_000_000_000_000) + 1_000_000_000_000)
-        if db.scalar(select(Item.id).where(Item.barcode == code)) is None:
-            return code
 
 
 def _reject_sold(row: Item) -> None:
@@ -162,7 +146,7 @@ def add_item(
             price=data.price,
             size=data.size,
             color=data.color,
-            barcode=_new_barcode(db),
+            barcode=generate_ean13(db),
         )
     )
     db.commit()
