@@ -11,8 +11,7 @@ from app.security import SellerUser
 from app.models import Item
 from app.present import seller_list
 from app.routers.lists import owned_list
-from app.schemas.item import ItemCreate, ItemDeleted
-from app.schemas.seller import SellerList
+from app.schemas import ItemCreate, ItemDeleted, SellerList
 
 router = APIRouter(tags=["items"])
 

@@ -13,8 +13,7 @@ from app.db import get_db
 from app.security import SellerUser
 from app.models import List
 from app.present import seller_list
-from app.schemas.list import ListUpdate
-from app.schemas.seller import PrintLink, SellerList
+from app.schemas import ListUpdate, PrintLink, SellerList
 
 router = APIRouter(prefix="/list", tags=["lists"])
 

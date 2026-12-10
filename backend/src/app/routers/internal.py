@@ -10,8 +10,7 @@ from app.config import Settings, get_settings
 from app.db import get_db
 from app.security import InternalUser
 from app.models import Item, List
-from app.schemas.auth import UserRead
-from app.schemas.internal import ImportItem, InternalItem, InternalList
+from app.schemas import ImportItem, InternalItem, InternalList, UserRead
 
 router = APIRouter(prefix="/internal", tags=["internal"])
 

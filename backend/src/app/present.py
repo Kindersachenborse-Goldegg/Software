@@ -1,5 +1,5 @@
 from app.models import Item, List
-from app.schemas.seller import PublicItem, SellerList
+from app.schemas import PublicItem, SellerList
 
 
 def seller_list(row: List, max_items: int) -> SellerList:

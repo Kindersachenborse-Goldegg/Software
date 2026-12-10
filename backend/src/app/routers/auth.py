@@ -19,7 +19,7 @@ from app.security import (
     verify_password,
 )
 from app.models import User
-from app.schemas.auth import (
+from app.schemas import (
     LoginRequest,
     RegisterRequest,
     RegisterResponse,

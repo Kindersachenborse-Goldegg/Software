@@ -9,9 +9,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.security import AdminUser
 from app.models import AuditEvent, Item, List, SaleItem, User, Voucher
-from app.schemas.base import CamelModel
-from app.schemas.settlement import SettlementRead
-from app.schemas.voucher import VoucherCreate, VoucherRead
+from app.schemas import CamelModel, SettlementRead, VoucherCreate, VoucherRead
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
