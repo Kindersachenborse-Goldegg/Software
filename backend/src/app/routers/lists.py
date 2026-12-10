@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.config import Settings, get_settings
+from app.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.deps import SellerUser
 from app.models import List

@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 
-from app.core.config import get_settings
+from app.config import get_settings
 from app.core.mail import get_mailer
 from app.core.security import ALGORITHM
 from app.main import app

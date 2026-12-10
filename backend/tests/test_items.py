@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.config import get_settings
 from app.main import app
 from app.models import Item, User
 from tests.conftest import auth, register_and_login

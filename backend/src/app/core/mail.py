@@ -3,7 +3,7 @@ import smtplib
 from email.message import EmailMessage
 from typing import Protocol
 
-from app.core.config import Settings, get_settings
+from app.config import Settings, get_settings
 
 log = logging.getLogger(__name__)
 

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.config import get_settings
 from app.core.database import engine, get_db
 from app.core.deps import AdminUser
 from app.main import app
@@ -105,7 +105,8 @@ def test_register_blank_text_is_rejected(client: TestClient, field: str):
 
 def test_register_stores_trimmed_name(client: TestClient, db: Session):
     response = client.post(
-        "/api/register", json=register_payload(firstname="  Anna  ", lastname="  Huber  ")
+        "/api/register",
+        json=register_payload(firstname="  Anna  ", lastname="  Huber  "),
     )
 
     assert response.status_code == 201

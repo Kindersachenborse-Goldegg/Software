@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.audit import record
-from app.core.config import Settings, get_settings
+from app.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.deps import InternalUser
 from app.models import Item, List
