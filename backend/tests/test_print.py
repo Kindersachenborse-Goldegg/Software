@@ -31,9 +31,16 @@ def test_print_link_opens_without_a_token(client):
     assert page.status_code == 200
     assert "text/html" in page.headers["content-type"]
     assert nickname in page.text
+    assert "Anna Huber" in page.text
+    assert "0664 1234567" in page.text
+    assert "Goldegg" in page.text
+    assert "anna@example.com" in page.text
     assert "Hose" in page.text
     assert str(barcode) in page.text
-    assert "Geloescht" not in page.text
+    assert f'data-barcode="{barcode}"' in page.text
+    assert '<tr class="deleted">' in page.text
+    assert "Geloescht" in page.text
+    assert f'data-barcode="{gone}"' not in page.text
     assert client.get(f"/api/list/{list_id}/print/nein").status_code == 403
     assert client.get("/api/list/999999/print/" + ("ab" * 32)).status_code == 404
 

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>{{ list.name }}</title>
+  <style>
+    body { font-family: sans-serif; color: #111; }
+    .seller-info { margin: 0 0 16px; line-height: 1.5; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { border: 1px solid #222; padding: 4px 8px; text-align: left; }
+    tr.deleted td {
+      background: #333;
+      color: #fff;
+      text-decoration: line-through;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    .labels-page { break-before: page; page-break-before: always; }
+    .labels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .label { border: 1px dashed #444; padding: 8px; text-align: center; break-inside: avoid; }
+    .label-title { font-weight: bold; margin: 4px 0; }
+    .label-meta { font-size: 0.9em; margin-bottom: 4px; }
+    .label svg { max-width: 160px; height: auto; }
+  </style>
+</head>
+<body>
+  <h1>{{ list.name }}</h1>
+  <p class="seller-info">
+    <strong>{{ seller.firstname }} {{ seller.lastname }}</strong><br>
+    Tel: {{ seller.phone }} | Ort: {{ seller.city }} | E-Mail: {{ seller.email }}
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Nr</th>
+        <th>Name</th>
+        <th>Größe</th>
+        <th>Preis</th>
+        <th>Barcode</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr{% if item.deleted %} class="deleted"{% endif %}>
+        <td>{{ item.position }}</td>
+        <td>{{ item.name }}</td>
+        <td>{{ item.size }}</td>
+        <td>{{ "%.2f"|format(item.price) }}</td>
+        <td>{{ item.barcode }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="labels-page">
+    <h2>Etiketten</h2>
+    <div class="labels">
+      {% for item in items if not item.deleted %}
+      <div class="label" data-barcode="{{ item.barcode }}">
+        <div class="label-meta">{{ list.name }} · Nr {{ item.position }}</div>
+        <div class="label-title">{{ item.name }}</div>
+        <div class="label-meta">{{ item.size }} · {{ "%.2f"|format(item.price) }} €</div>
+        {{ item.svg | safe }}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</body>
+</html>

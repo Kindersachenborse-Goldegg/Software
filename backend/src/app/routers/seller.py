@@ -1,7 +1,6 @@
 import hashlib
 import hmac
 import secrets
-from html import escape
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -19,6 +18,7 @@ from app.db import (
 )
 from app.models import Item, List
 from app.present import seller_list
+from app.printing import render_print_html
 from app.schemas import ItemCreate, ItemDeleted, PrintLink, SellerList
 from app.security import SellerUser
 
@@ -124,48 +124,6 @@ def _secret_matches(given: str, expected: str) -> bool:
     return hmac.compare_digest(given, expected)
 
 
-def _print_html(row: List) -> str:
-    lines = []
-    for index, item in enumerate(
-        sorted(row.items, key=lambda entry: entry.id), start=1
-    ):
-        if item.deleted:
-            continue
-        lines.append(
-            "<tr>"
-            f"<td>{index}</td>"
-            f"<td>{escape(item.name)}</td>"
-            f"<td>{escape(item.size or '')}</td>"
-            f"<td>{item.price:.2f}</td>"
-            f"<td>{escape(item.barcode or '')}</td>"
-            "</tr>"
-        )
-    title = escape(row.name)
-    body = "\n".join(lines)
-    return f"""<!doctype html>
-<html lang="de">
-<head>
-<meta charset="utf-8">
-<title>{title}</title>
-<style>
-body {{ font-family: sans-serif; }}
-table {{ border-collapse: collapse; width: 100%; }}
-td, th {{ border: 1px solid #222; padding: 4px 8px; text-align: left; }}
-</style>
-</head>
-<body>
-<h1>{title}</h1>
-<table>
-<thead><tr><th>Nr</th><th>Name</th><th>Größe</th><th>Preis</th><th>Barcode</th></tr></thead>
-<tbody>
-{body}
-</tbody>
-</table>
-</body>
-</html>
-"""
-
-
 @router.post("/list/{list_id}/print")
 def create_print_link(list_id: int, user: SellerUser, db: Db) -> PrintLink:
     owned_list(db, user.id, list_id)
@@ -176,13 +134,15 @@ def create_print_link(list_id: int, user: SellerUser, db: Db) -> PrintLink:
 @router.get("/list/{list_id}/print/{secret}")
 def read_print(list_id: int, secret: str, db: Db) -> HTMLResponse:
     row = db.scalar(
-        select(List).where(List.id == list_id).options(selectinload(List.items))
+        select(List)
+        .where(List.id == list_id)
+        .options(selectinload(List.items), joinedload(List.user))
     )
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Liste nicht gefunden")
     if not _secret_matches(secret, print_secret(list_id)):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "ungültiger Link")
-    return HTMLResponse(_print_html(row))
+    return HTMLResponse(render_print_html(row))
 
 
 @router.post("/list/{list_id}")
