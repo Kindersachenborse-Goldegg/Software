@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.db import get_db
-from app.core.deps import CurrentUser
+from app.security import CurrentUser
 from app.core.mail import Mailer, get_mailer
-from app.core.security import (
+from app.security import (
     DUMMY_HASH,
     create_access_token,
     create_password_reset_token,

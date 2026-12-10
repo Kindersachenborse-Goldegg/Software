@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import engine, get_db
-from app.core.deps import AdminUser
+from app.security import AdminUser
 from app.main import app
 from app.models import User
 

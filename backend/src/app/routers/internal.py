@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.audit import record
 from app.config import Settings, get_settings
 from app.db import get_db
-from app.core.deps import InternalUser
+from app.security import InternalUser
 from app.models import Item, List
 from app.schemas.auth import UserRead
 from app.schemas.internal import ImportItem, InternalItem, InternalList

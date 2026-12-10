@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.config import Settings, get_settings
 from app.db import get_db
-from app.core.deps import SellerUser
+from app.security import SellerUser
 from app.models import Item
 from app.present import seller_list
 from app.routers.lists import owned_list
