@@ -5,11 +5,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import HTMLResponse
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import Settings, get_settings
-from app.db import get_db
+from app.db import LOCK_USER_LISTS, advisory_lock, get_db
 from app.security import SellerUser
 from app.models import List
 from app.present import seller_list
@@ -34,11 +34,8 @@ def owned_list(db: Session, user_id: int, list_id: int) -> List:
 
 def _lock_user(db: Session, user_id: int) -> None:
     # one create at a time for this seller, or two can both pass the list cap
-    # and pick the same name. namespace 2 stays off the register lock (key 1).
-    db.execute(
-        text("SELECT pg_advisory_xact_lock(:namespace, :user_id)"),
-        {"namespace": 2, "user_id": user_id},
-    )
+    # and pick the same name
+    advisory_lock(db, LOCK_USER_LISTS, user_id)
 
 
 def _list_name(db: Session, user_id: int, nickname: str) -> str:

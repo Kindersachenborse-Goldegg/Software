@@ -2,11 +2,11 @@ import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import Settings, get_settings
-from app.db import get_db
+from app.db import LOCK_BARCODE, LOCK_LIST_ITEMS, advisory_lock, get_db
 from app.security import SellerUser
 from app.models import Item
 from app.present import seller_list
@@ -20,12 +20,8 @@ AppSettings = Annotated[Settings, Depends(get_settings)]
 
 
 def _lock_list(db: Session, list_id: int) -> None:
-    # one add or restore at a time for this list, or two can both pass the item cap.
-    # namespace 4 stays off the register lock (1) and the list-cap lock (2, user).
-    db.execute(
-        text("SELECT pg_advisory_xact_lock(:namespace, :list_id)"),
-        {"namespace": 4, "list_id": list_id},
-    )
+    # one add or restore at a time for this list, or two can both pass the item cap
+    advisory_lock(db, LOCK_LIST_ITEMS, list_id)
 
 
 def _active_count(db: Session, list_id: int) -> int:
@@ -38,8 +34,8 @@ def _active_count(db: Session, list_id: int) -> int:
 
 
 def _new_barcode(db: Session) -> str:
-    # lock 3 is held until commit, so two creates can't take the same barcode.
-    db.execute(text("SELECT pg_advisory_xact_lock(3)"))
+    # held until commit, so two creates can't take the same barcode
+    advisory_lock(db, LOCK_BARCODE)
     while True:
         code = str(secrets.randbelow(9_000_000_000_000) + 1_000_000_000_000)
         if db.scalar(select(Item.id).where(Item.barcode == code)) is None:

@@ -5,9 +5,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.audit import record
 from app.config import Settings, get_settings
-from app.db import get_db
+from app.db import get_db, record_audit
 from app.security import InternalUser
 from app.models import Item, List
 from app.schemas import ImportItem, InternalItem, InternalList, UserRead
@@ -65,7 +64,7 @@ def import_item(
     else:
         item.imported = True
         code = status.HTTP_200_OK
-        record(
+        record_audit(
             db,
             user.id,
             "import",

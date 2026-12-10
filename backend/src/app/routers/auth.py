@@ -3,11 +3,11 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.db import get_db
+from app.db import LOCK_REGISTER, advisory_lock, get_db
 from app.mail import OutgoingMail
 from app.security import (
     DUMMY_HASH,
@@ -40,7 +40,7 @@ def register(data: RegisterRequest, db: Db, settings: AppSettings) -> RegisterRe
     email = data.email.strip().lower()
 
     # held until commit so two registrations can't both pass the seller cap
-    db.execute(text("SELECT pg_advisory_xact_lock(1)"))
+    advisory_lock(db, LOCK_REGISTER)
 
     if db.scalar(select(User.id).where(func.lower(User.email) == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "E-Mail wird bereits verwendet")
