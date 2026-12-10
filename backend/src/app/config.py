@@ -19,7 +19,8 @@ class Settings(BaseSettings):
     secret_key: str = Field(min_length=32)
     access_token_expire_minutes: PositiveInt
     password_reset_expire_minutes: PositiveInt = 120
-    public_app_url: str = "http://localhost:4200"
+    email_verify_expire_minutes: PositiveInt = 1440
+    public_app_url: str
 
     smtp_host: str | None = None
     smtp_port: int = 587

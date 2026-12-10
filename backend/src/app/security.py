@@ -58,6 +58,25 @@ def create_password_reset_token(user_id: int) -> str:
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
 
 
+def create_email_verify_token(user_id: int) -> str:
+    settings = get_settings()
+    expires = datetime.now(UTC) + timedelta(
+        minutes=settings.email_verify_expire_minutes
+    )
+    payload = {"sub": str(user_id), "purpose": "email-verify", "exp": expires}
+    return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)
+
+
+def decode_email_verify_token(token: str) -> int | None:
+    try:
+        payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])
+        if payload.get("purpose") != "email-verify":
+            return None
+        return int(payload["sub"])
+    except (jwt.InvalidTokenError, KeyError, ValueError):
+        return None
+
+
 def decode_password_reset_token(token: str) -> int | None:
     try:
         payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])

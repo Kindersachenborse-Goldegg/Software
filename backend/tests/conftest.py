@@ -1,4 +1,7 @@
+import os
 from collections.abc import Iterator
+
+os.environ.setdefault("PUBLIC_APP_URL", "http://127.0.0.1:4200")
 
 import pytest
 from fastapi.testclient import TestClient

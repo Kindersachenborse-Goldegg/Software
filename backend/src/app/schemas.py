@@ -64,6 +64,10 @@ class RegisterResponse(CamelModel):
     nickname: str
 
 
+class VerifyEmailRequest(CamelModel):
+    secret: str = Field(min_length=1)
+
+
 class LoginRequest(CamelModel):
     username: str = Field(min_length=1)
     password: str = Field(min_length=1)

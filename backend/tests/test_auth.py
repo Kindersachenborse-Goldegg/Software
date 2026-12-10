@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
@@ -9,9 +10,12 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import engine, get_db
-from app.security import AdminUser
+from app.mail import get_mailer
 from app.main import app
 from app.models import User
+from app.security import AdminUser
+from tests.conftest import auth
+from tests.test_password import Mailbox
 
 # AdminUser has no route on the app, so the 403 check uses its own app
 admin_app = FastAPI()
@@ -222,3 +226,70 @@ def test_admin_route_is_403_for_a_seller(client: TestClient):
     )
 
     assert response.status_code == 403
+
+
+def test_without_smtp_registration_counts_as_confirmed(client: TestClient, db: Session):
+    mailbox = Mailbox()
+    app.dependency_overrides[get_mailer] = lambda: mailbox
+
+    created = client.post("/api/register", json=register_payload("plain@example.com"))
+    assert created.status_code == 201
+    user = db.scalar(select(User).where(User.email == "plain@example.com"))
+    assert user is not None and user.email_verified_at is not None
+    assert mailbox.messages == []
+
+    logged_in = client.post(
+        "/api/login", json={"username": "plain@example.com", "password": "geheim123"}
+    )
+    assert logged_in.status_code == 200
+    assert client.get("/api/list", headers=auth(logged_in.json()["token"])).json() == []
+
+
+def test_smtp_requires_confirmation_before_login(client: TestClient, db: Session):
+    mailbox = Mailbox()
+    settings = get_settings().model_copy(update={"smtp_host": "smtp.example.com"})
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_mailer] = lambda: mailbox
+
+    created = client.post("/api/register", json=register_payload("smtp@example.com"))
+    assert created.status_code == 201
+    nickname = created.json()["nickname"]
+    user = db.scalar(select(User).where(User.email == "smtp@example.com"))
+    assert user is not None and user.email_verified_at is None
+
+    blocked = client.post(
+        "/api/login", json={"username": nickname, "password": "geheim123"}
+    )
+    assert blocked.status_code == 403
+    assert blocked.json()["detail"] == "E-Mail noch nicht bestätigt"
+    secret = re.search(r"sec=(\S+)", mailbox.messages[0][2])
+    assert secret is not None
+    assert client.post("/api/verify-email", json={"secret": "nope"}).status_code == 404
+
+    confirmed = client.post("/api/verify-email", json={"secret": secret.group(1)})
+    assert confirmed.status_code == 200
+    db.refresh(user)
+    assert user.email_verified_at is not None
+    logged_in = client.post(
+        "/api/login", json={"username": nickname, "password": "geheim123"}
+    )
+    assert logged_in.status_code == 200
+    lists = client.get("/api/list", headers=auth(logged_in.json()["token"])).json()
+    assert [row["name"] for row in lists] == [nickname]
+
+
+def test_unconfirmed_staff_can_still_log_in(client: TestClient, db: Session):
+    created = client.post(
+        "/api/register", json=register_payload("staff-open@example.com")
+    )
+    nickname = created.json()["nickname"]
+    user = db.scalar(select(User).where(User.username == nickname))
+    assert user is not None
+    user.role = "internal"
+    user.email_verified_at = None
+    db.commit()
+
+    response = client.post(
+        "/api/login", json={"username": nickname, "password": "geheim123"}
+    )
+    assert response.status_code == 200
