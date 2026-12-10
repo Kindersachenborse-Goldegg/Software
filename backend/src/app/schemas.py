@@ -226,25 +226,22 @@ class InternalList(CamelModel):
     user: UserRead
 
 
-class InternalItem(CamelModel):
-    name: str
-    size: str
-    price: Price
-    deleted: bool
-    barcode: int
-    position_in_list: int
-    list: InternalList
-
-
 class ReceiptRef(CamelModel):
     id: int
     note: str
     total: Money
 
 
-class ReceiptItem(InternalItem):
+class InternalItem(CamelModel):
+    name: str
+    size: str
+    price: Price
+    deleted: bool
     imported: bool
     returned: bool
+    barcode: int
+    position_in_list: int
+    list: InternalList
     receipt: ReceiptRef | None = None
 
 
@@ -289,5 +286,5 @@ class ReceiptRead(CamelModel):
     total: Money
     discount: Money
     due: SignedMoney
-    items: list[ReceiptItem]
+    items: list[InternalItem]
     vouchers: list[ReceiptVoucher]

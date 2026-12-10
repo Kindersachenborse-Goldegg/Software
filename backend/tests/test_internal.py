@@ -44,10 +44,15 @@ def test_import_marks_the_item_and_reports_the_list(client, db: Session):
         "size",
         "price",
         "deleted",
+        "imported",
+        "returned",
         "barcode",
         "positionInList",
+        "receipt",
         "list",
     }
+    assert body["imported"] is True
+    assert body["receipt"] is None
     assert body["name"] == "Hose"
     assert body["barcode"] == barcode
     assert body["positionInList"] == 1
@@ -208,3 +213,52 @@ def test_parallel_imports_only_count_once():
                 db.delete(user)
         db.commit()
         db.close()
+
+
+def test_search_finds_items_and_shows_the_sale(client, db: Session):
+    _, seller = register_and_login(client, "suche@example.com")
+    staff = _staff(client, db, "suche-kasse@example.com")
+    list_id = create_list(client, seller)[0]["id"]
+    listed = add_item(client, seller, list_id, name="Hose", price=8, size="104")
+    add_item(client, seller, list_id, name="Shirt", price=5, size="")
+    barcode = listed["items"][0]["barcode"]
+    assert (
+        client.post(
+            "/api/internal/import", json={"barcode": barcode}, headers=auth(staff)
+        ).status_code
+        == 200
+    )
+
+    empty = client.get("/api/internal/search", headers=auth(staff))
+    assert empty.status_code == 200
+    assert empty.json() == []
+
+    found = client.get(
+        "/api/internal/search", params={"query": "hose"}, headers=auth(staff)
+    )
+    assert found.status_code == 200
+    assert [row["name"] for row in found.json()] == ["Hose"]
+    assert found.json()[0]["imported"] is True
+    assert found.json()[0]["receipt"] is None
+
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
+    assert (
+        client.post(
+            f"/api/internal/receipt/{sale_id}",
+            json={"barcode": barcode},
+            headers=auth(staff),
+        ).status_code
+        == 200
+    )
+    again = client.post(
+        "/api/internal/import", json={"barcode": barcode}, headers=auth(staff)
+    )
+    assert again.status_code == 306
+    assert again.json()["receipt"]["id"] == sale_id
+    assert again.json()["receipt"]["total"] == 8
+
+    sold = client.get(
+        "/api/internal/search", params={"query": "104"}, headers=auth(staff)
+    )
+    assert sold.json()[0]["receipt"]["id"] == sale_id
+    assert sold.json()[0]["receipt"]["note"] == ""

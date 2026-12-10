@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.config import Settings, get_settings
@@ -14,7 +14,6 @@ from app.schemas import (
     ImportItem,
     InternalItem,
     InternalList,
-    ReceiptItem,
     ReceiptRead,
     ReceiptRef,
     ReceiptVoucher,
@@ -36,13 +35,17 @@ def _internal_item(item: Item, sale_list: List, max_items: int) -> InternalItem:
     position = next(
         index for index, row in enumerate(ordered, start=1) if row.id == item.id
     )
+    sale = item.sale_item.sale if item.sale_item is not None else None
     return InternalItem(
         name=item.name,
         size=item.size or "",
         price=item.price,
         deleted=item.deleted,
+        imported=item.imported,
+        returned=item.returned,
         barcode=int(item.barcode or 0),
         position_in_list=position,
+        receipt=_receipt_ref(sale),
         list=InternalList(
             name=sale_list.name,
             id=sale_list.id,
@@ -102,6 +105,41 @@ def import_item(
     )
 
 
+@router.get("/search")
+def search_items(
+    user: InternalUser,
+    db: Db,
+    settings: AppSettings,
+    query: str = "",
+) -> list[InternalItem]:
+    term = query.strip()
+    if not term:
+        return []
+
+    pattern = f"%{term}%"
+    price_pattern = f"%{term.replace(',', '.')}%"
+    rows = db.scalars(
+        select(Item)
+        .where(
+            or_(
+                Item.name.ilike(pattern),
+                Item.size.ilike(pattern),
+                Item.barcode.ilike(pattern),
+                cast(Item.price, String).ilike(price_pattern),
+            )
+        )
+        .order_by(Item.id)
+        .options(
+            joinedload(Item.list).selectinload(List.items),
+            joinedload(Item.list).joinedload(List.user),
+            joinedload(Item.sale_item).joinedload(SaleItem.sale),
+        )
+    ).unique()
+    return [
+        _internal_item(item, item.list, settings.max_items_per_list) for item in rows
+    ]
+
+
 def _money(value: Decimal) -> Decimal:
     return value.quantize(CENT)
 
@@ -114,23 +152,6 @@ def _receipt_ref(sale: Sale | None) -> ReceiptRef | None:
     if sale is None:
         return None
     return ReceiptRef(id=sale.id, note=_note(sale.note), total=sale.total)
-
-
-def _receipt_item(item: Item, sale_list: List, max_items: int) -> ReceiptItem:
-    base = _internal_item(item, sale_list, max_items)
-    sale = item.sale_item.sale if item.sale_item is not None else None
-    return ReceiptItem(
-        name=base.name,
-        size=base.size,
-        price=base.price,
-        deleted=base.deleted,
-        barcode=base.barcode,
-        position_in_list=base.position_in_list,
-        list=base.list,
-        imported=item.imported,
-        returned=item.returned,
-        receipt=_receipt_ref(sale),
-    )
 
 
 def _receipt_response(db: Session, sale_id: int, max_items: int) -> ReceiptRead:
@@ -163,7 +184,7 @@ def _receipt_response(db: Session, sale_id: int, max_items: int) -> ReceiptRead:
         discount=sale.discount,
         due=_money(sale.total - sale.discount),
         items=[
-            _receipt_item(line.item, line.item.list, max_items)
+            _internal_item(line.item, line.item.list, max_items)
             for line in ordered_items
         ],
         vouchers=[
