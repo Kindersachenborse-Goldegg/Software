@@ -1,7 +1,7 @@
 from sqlalchemy import select
 
 from app.models import User
-from app.routers.lists import print_secret
+from app.routers.seller import print_secret
 from tests.conftest import auth, register_and_login
 from tests.test_items import add_item
 from tests.test_lists import create_list
