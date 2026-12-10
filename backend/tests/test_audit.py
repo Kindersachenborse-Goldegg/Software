@@ -19,12 +19,23 @@ def test_audit_records_import_sale_and_voucher(client, db):
         ).status_code
         == 201
     )
-    sold = client.post(
-        "/api/internal/sales",
-        json={"barcodes": barcodes, "voucherCode": "AUDIT1"},
-        headers=auth(staff),
+    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    assert (
+        client.post(
+            f"/api/internal/sale/{sale_id}/sell",
+            json={"barcode": barcodes[0]},
+            headers=auth(staff),
+        ).status_code
+        == 200
     )
-    assert sold.status_code == 201
+    assert (
+        client.post(
+            f"/api/internal/sale/{sale_id}/sell",
+            json={"barcode": "AUDIT1"},
+            headers=auth(staff),
+        ).status_code
+        == 200
+    )
 
     denied = client.get("/api/admin/audit", headers=auth(staff))
     assert denied.status_code == 403

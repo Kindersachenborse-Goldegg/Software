@@ -24,6 +24,12 @@ Money = Annotated[
     PlainSerializer(float, return_type=float, when_used="json"),
 ]
 
+SignedMoney = Annotated[
+    Decimal,
+    Field(max_digits=10, decimal_places=2),
+    PlainSerializer(float, return_type=float, when_used="json"),
+]
+
 
 def _strip(value: object) -> object:
     if isinstance(value, str):
@@ -172,55 +178,6 @@ class PrintLink(CamelModel):
     unauthenticated_url: str = Field(min_length=1)
 
 
-class SaleCreate(CamelModel):
-    barcodes: list[int] = Field(min_length=1, max_length=100)
-    voucher_code: str | None = None
-
-    @field_validator("barcodes")
-    @classmethod
-    def barcodes_are_unique(cls, value: list[int]) -> list[int]:
-        if any(code <= 0 for code in value):
-            raise ValueError("Barcode ungültig")
-        if len(set(value)) != len(value):
-            raise ValueError("Barcode doppelt")
-        return value
-
-    @field_validator("voucher_code", mode="before")
-    @classmethod
-    def normalize_voucher(cls, value: object) -> object:
-        if not isinstance(value, str):
-            return value
-        cleaned = value.strip().upper()
-        return cleaned or None
-
-    @field_validator("voucher_code")
-    @classmethod
-    def voucher_shape(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        if not value.isalnum() or not 4 <= len(value) <= 32:
-            raise ValueError("Gutscheincode ungültig")
-        return value
-
-
-class SaleItemRead(CamelModel):
-    barcode: int
-    name: str
-    price: Money
-    discount: Money
-    seller_nickname: str
-
-
-class SaleRead(CamelModel):
-    id: int
-    created_at: datetime
-    total: Money
-    discount: Money
-    due: Money
-    voucher_code: str | None = None
-    items: list[SaleItemRead]
-
-
 def _normalize_code(value: object) -> object:
     if not isinstance(value, str):
         return value
@@ -253,7 +210,6 @@ class SettlementRead(CamelModel):
     lastname: str
     sold_count: int
     sold_total: Money
-    voucher_total: Money
     owed: Money
 
 
@@ -278,3 +234,52 @@ class InternalItem(CamelModel):
     barcode: int
     position_in_list: int
     list: InternalList
+
+
+class SaleOverview(CamelModel):
+    id: int
+    created_at: datetime
+    total: Money
+    discount: Money
+    due: SignedMoney
+    note: str | None = None
+
+
+class SaleLine(InternalItem):
+    imported: bool
+    returned: bool
+    sale: SaleOverview | None = None
+
+
+class ScanBarcode(CamelModel):
+    barcode: str
+
+    @field_validator("barcode", mode="before")
+    @classmethod
+    def normalize_barcode(cls, value: object) -> str:
+        if isinstance(value, bool):
+            raise TypeError("Barcode ungültig")
+        if isinstance(value, int):
+            if value <= 0:
+                raise ValueError("Barcode ungültig")
+            return str(value)
+        if isinstance(value, str):
+            cleaned = value.strip().upper()
+            if not cleaned:
+                raise ValueError("Barcode ungültig")
+            return cleaned
+        raise ValueError("Barcode ungültig")
+
+
+class SaleNoteUpdate(CamelModel):
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def strip_note(cls, value: object) -> object:
+        return _blank_to_none(value)
+
+
+class SaleRead(SaleOverview):
+    items: list[SaleLine]
+    vouchers: list[VoucherRead]

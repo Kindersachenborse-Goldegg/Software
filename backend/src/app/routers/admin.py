@@ -76,7 +76,6 @@ def get_settlements(user: AdminUser, db: Db) -> list[SettlementRead]:
     if user.role != "admin":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "nur für admins")
     sellers = db.scalars(
-        # id is the seller number
         select(User).where(User.role == "seller").order_by(User.id)
     ).all()
     grouped = db.execute(
@@ -84,20 +83,16 @@ def get_settlements(user: AdminUser, db: Db) -> list[SettlementRead]:
             List.user_id,
             func.count(SaleItem.id),
             func.coalesce(func.sum(SaleItem.price), 0),
-            func.coalesce(func.sum(SaleItem.discount), 0),
         )
         .join(Item, SaleItem.item_id == Item.id)
         .join(List, Item.list_id == List.id)
         .group_by(List.user_id)
     ).all()
-    totals = {
-        user_id: (count, sold, discount) for user_id, count, sold, discount in grouped
-    }
+    totals = {user_id: (count, sold) for user_id, count, sold in grouped}
     rows = []
     for seller in sellers:
-        count, sold, discount = totals.get(seller.id, (0, 0, 0))
+        count, sold = totals.get(seller.id, (0, 0))
         sold_total = _as_decimal(sold)
-        voucher_total = _as_decimal(discount)
         rows.append(
             SettlementRead(
                 user_id=seller.id,
@@ -106,8 +101,7 @@ def get_settlements(user: AdminUser, db: Db) -> list[SettlementRead]:
                 lastname=seller.lastname,
                 sold_count=int(count),
                 sold_total=sold_total,
-                voucher_total=voucher_total,
-                owed=sold_total - voucher_total,
+                owed=sold_total,
             )
         )
     return rows

@@ -29,6 +29,7 @@ class User(Base):
     phone: Mapped[str] = mapped_column(String(50))
     city: Mapped[str] = mapped_column(String(255))
     tnc_accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     role: Mapped[str] = mapped_column(
         String(20), default="seller", server_default="seller"
     )
@@ -67,16 +68,19 @@ class Item(Base):
     description: Mapped[str | None] = mapped_column(String(255))
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     size: Mapped[str | None] = mapped_column(String(255))
-    color: Mapped[str | None] = mapped_column(String(255))
     barcode: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     deleted: Mapped[bool] = mapped_column(default=False, server_default=false())
     imported: Mapped[bool] = mapped_column(default=False, server_default=false())
+    returned: Mapped[bool] = mapped_column(default=False, server_default=false())
     sold_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
     list: Mapped["List"] = relationship(back_populates="items")
+    sale_item: Mapped["SaleItem | None"] = relationship(
+        back_populates="item", uselist=False
+    )
 
 
 class Sale(Base):
@@ -88,7 +92,7 @@ class Sale(Base):
     )
     total: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     discount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0)
-    voucher_code: Mapped[str | None] = mapped_column(String(32))
+    note: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -96,6 +100,7 @@ class Sale(Base):
     items: Mapped[list["SaleItem"]] = relationship(
         back_populates="sale", cascade="all, delete-orphan"
     )
+    vouchers: Mapped[list["Voucher"]] = relationship(back_populates="sale")
 
 
 class SaleItem(Base):
@@ -107,9 +112,9 @@ class SaleItem(Base):
         ForeignKey("items.id", ondelete="RESTRICT"), unique=True
     )
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
-    discount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0)
 
     sale: Mapped[Sale] = relationship(back_populates="items")
+    item: Mapped[Item] = relationship(back_populates="sale_item")
 
 
 class Voucher(Base):
@@ -126,8 +131,10 @@ class Voucher(Base):
     )
     redeemed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sale_id: Mapped[int | None] = mapped_column(
-        ForeignKey("sales.id", ondelete="SET NULL"), unique=True
+        ForeignKey("sales.id", ondelete="SET NULL")
     )
+
+    sale: Mapped["Sale | None"] = relationship(back_populates="vouchers")
 
 
 class AuditEvent(Base):

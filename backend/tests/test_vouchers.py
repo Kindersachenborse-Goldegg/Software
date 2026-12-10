@@ -39,23 +39,25 @@ def test_voucher_reduces_the_sale_once(client, db):
     assert created.json()["code"] == "AB12"
     assert created.json()["redeemedAt"] is None
 
-    sold = client.post(
-        "/api/internal/sales",
-        json={"barcodes": barcodes, "voucherCode": "ab12"},
-        headers=auth(staff),
-    )
-    assert sold.status_code == 201
-    body = sold.json()
+    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    for barcode in (*barcodes, "ab12"):
+        assert (
+            client.post(
+                f"/api/internal/sale/{sale_id}/sell",
+                json={"barcode": barcode},
+                headers=auth(staff),
+            ).status_code
+            == 200
+        )
+    body = client.get(f"/api/internal/sale/{sale_id}", headers=auth(staff)).json()
     assert body["total"] == 15
     assert body["discount"] == 3
     assert body["due"] == 12
-    assert body["voucherCode"] == "AB12"
-    discounts = {row["name"]: row["discount"] for row in body["items"]}
-    assert discounts == {"Hose": 2, "Shirt": 1}
+    assert [row["code"] for row in body["vouchers"]] == ["AB12"]
 
     again = client.post(
-        "/api/internal/sales",
-        json={"barcodes": barcodes, "voucherCode": "AB12"},
+        f"/api/internal/sale/{sale_id}/sell",
+        json={"barcode": "AB12"},
         headers=auth(staff),
     )
     assert again.status_code == 409
@@ -63,7 +65,7 @@ def test_voucher_reduces_the_sale_once(client, db):
     assert stored is not None and stored.sale_id == body["id"]
 
 
-def test_voucher_cannot_exceed_the_sale_or_be_reused(client, db):
+def test_voucher_comes_off_the_sale_and_cannot_be_reused(client, db):
     _, seller = register_and_login(client, "gutschein2@example.com")
     staff = _staff(client, db, "gutschein-kasse2@example.com")
     admin = _admin(client, db, "admin2@example.com")
@@ -77,20 +79,26 @@ def test_voucher_cannot_exceed_the_sale_or_be_reused(client, db):
         == 201
     )
 
-    sold = client.post(
-        "/api/internal/sales",
-        json={"barcodes": barcodes, "voucherCode": "gross"},
-        headers=auth(staff),
-    )
-    assert sold.status_code == 201
+    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
+    for barcode in (*barcodes, "gross"):
+        assert (
+            client.post(
+                f"/api/internal/sale/{sale_id}/sell",
+                json={"barcode": barcode},
+                headers=auth(staff),
+            ).status_code
+            == 200
+        )
+    sold = client.get(f"/api/internal/sale/{sale_id}", headers=auth(staff))
     assert sold.json()["total"] == 8
-    assert sold.json()["discount"] == 8
-    assert sold.json()["due"] == 0
+    assert sold.json()["discount"] == 50
+    assert sold.json()["due"] == -42
 
     _, more = _imported_barcodes(client, seller, staff, ["Noch"])
+    other = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
     reused = client.post(
-        "/api/internal/sales",
-        json={"barcodes": more, "voucherCode": "GROSS"},
+        f"/api/internal/sale/{other}/sell",
+        json={"barcode": "GROSS"},
         headers=auth(staff),
     )
     assert reused.status_code == 409
@@ -103,9 +111,10 @@ def test_unknown_or_bad_voucher_does_not_sell(client, db):
     staff = _staff(client, db, "gutschein-kasse3@example.com")
     _, barcodes = _imported_barcodes(client, seller, staff, ["Hose"])
 
+    sale_id = client.post("/api/internal/sale/create", headers=auth(staff)).json()["id"]
     missing = client.post(
-        "/api/internal/sales",
-        json={"barcodes": barcodes, "voucherCode": "NEIN"},
+        f"/api/internal/sale/{sale_id}/sell",
+        json={"barcode": "NEIN"},
         headers=auth(staff),
     )
     assert missing.status_code == 404
@@ -114,11 +123,11 @@ def test_unknown_or_bad_voucher_does_not_sell(client, db):
 
     assert (
         client.post(
-            "/api/internal/sales",
-            json={"barcodes": barcodes, "voucherCode": "a"},
+            f"/api/internal/sale/{sale_id}/sell",
+            json={"barcode": "a"},
             headers=auth(staff),
         ).status_code
-        == 422
+        == 404
     )
 
 

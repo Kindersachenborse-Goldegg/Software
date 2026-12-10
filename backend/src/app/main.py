@@ -7,14 +7,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.routers import admin, auth, internal, sales, seller
+from app.routers import admin, auth, internal, seller
 
 app = FastAPI(title="KSB Backend")
 
 app.include_router(auth.router, prefix="/api")
 app.include_router(seller.router, prefix="/api")
 app.include_router(internal.router, prefix="/api")
-app.include_router(sales.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 
 
