@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit import record
-from app.core.database import get_db
+from app.db import get_db
 from app.core.deps import InternalUser
 from app.models import Item, Sale, SaleItem, Voucher
 from app.schemas.sale import SaleCreate, SaleItemRead, SaleRead

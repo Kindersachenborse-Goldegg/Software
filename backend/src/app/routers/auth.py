@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
-from app.core.database import get_db
+from app.db import get_db
 from app.core.deps import CurrentUser
 from app.core.mail import Mailer, get_mailer
 from app.core.security import (

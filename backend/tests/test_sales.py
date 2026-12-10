@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.database import SessionLocal
+from app.db import SessionLocal
 from app.core.security import create_access_token, hash_password
 from app.models import Item, List, Sale, User
 from tests.conftest import auth, register_and_login

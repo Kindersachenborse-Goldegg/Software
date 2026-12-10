@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.db import get_db
 from app.routers import admin, auth, internal, items, lists, sales
 
 app = FastAPI(title="KSB Backend")

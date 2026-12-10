@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.core.database import engine, get_db
+from app.db import engine, get_db
 from app.main import app
 
 

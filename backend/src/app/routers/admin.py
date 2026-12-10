@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.db import get_db
 from app.core.deps import AdminUser
 from app.models import AuditEvent, Item, List, SaleItem, User, Voucher
 from app.schemas.base import CamelModel

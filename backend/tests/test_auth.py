@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.core.database import engine, get_db
+from app.db import engine, get_db
 from app.core.deps import AdminUser
 from app.main import app
 from app.models import User
