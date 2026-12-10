@@ -4,7 +4,7 @@ import secrets
 from html import escape
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -19,7 +19,7 @@ from app.db import (
 )
 from app.models import Item, List
 from app.present import seller_list
-from app.schemas import ItemCreate, ItemDeleted, ListUpdate, PrintLink, SellerList
+from app.schemas import ItemCreate, ItemDeleted, PrintLink, SellerList
 from app.security import SellerUser
 
 router = APIRouter(tags=["seller"])
@@ -111,25 +111,6 @@ def get_list(
     list_id: int, user: SellerUser, db: Db, settings: AppSettings
 ) -> SellerList:
     return seller_list(owned_list(db, user.id, list_id), settings.max_items_per_list)
-
-
-@router.patch("/list/{list_id}")
-def rename_list(
-    list_id: int, data: ListUpdate, user: SellerUser, db: Db, settings: AppSettings
-) -> SellerList:
-    row = owned_list(db, user.id, list_id)
-    row.name = data.name
-    db.commit()
-    db.refresh(row)
-    return seller_list(row, settings.max_items_per_list)
-
-
-@router.delete("/list/{list_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_list(list_id: int, user: SellerUser, db: Db) -> Response:
-    row = owned_list(db, user.id, list_id)
-    db.delete(row)
-    db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def print_secret(list_id: int) -> str:

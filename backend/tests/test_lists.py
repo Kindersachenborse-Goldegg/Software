@@ -45,29 +45,14 @@ def test_create_list_names_it_and_returns_only_own_lists(client: TestClient):
     ]
 
 
-def test_get_rename_and_delete_one_list(client: TestClient, db: Session):
-    nickname, token = register_and_login(client)
+def test_get_one_list(client: TestClient):
+    _, token = register_and_login(client)
     headers = auth(token)
     created = create_list(client, token)[0]
 
     one = client.get(f"/api/list/{created['id']}", headers=headers)
     assert one.status_code == 200
     assert one.json() == created
-
-    renamed = client.patch(
-        f"/api/list/{created['id']}", json={"name": "  Winter  "}, headers=headers
-    )
-    assert renamed.status_code == 200
-    assert renamed.json()["name"] == "Winter"
-    stored = db.get(User, created["userId"])
-    assert stored is not None
-    assert stored.lists[0].name == "Winter"
-
-    removed = client.delete(f"/api/list/{created['id']}", headers=headers)
-    assert removed.status_code == 204
-    assert removed.content == b""
-    assert client.get("/api/list", headers=headers).json() == []
-    assert db.scalar(select(User.id).where(User.username == nickname)) is not None
 
 
 def test_list_cap_is_per_seller(client: TestClient):
@@ -82,29 +67,11 @@ def test_list_cap_is_per_seller(client: TestClient):
     assert len(create_list(client, bert)) == 1
 
 
-@pytest.mark.parametrize("payload", [{}, {"name": "   "}, {"name": "x" * 256}])
-def test_rename_rejects_a_bad_name(client: TestClient, payload: dict):
-    _, token = register_and_login(client)
-    headers = auth(token)
-    list_id = create_list(client, token)[0]["id"]
-
-    response = client.patch(f"/api/list/{list_id}", json=payload, headers=headers)
-
-    assert response.status_code == 422
-
-
 def test_missing_list_is_404(client: TestClient):
     _, token = register_and_login(client)
     headers = auth(token)
 
     assert client.get("/api/list/999999", headers=headers).status_code == 404
-    assert (
-        client.patch(
-            "/api/list/999999", json={"name": "Neu"}, headers=headers
-        ).status_code
-        == 404
-    )
-    assert client.delete("/api/list/999999", headers=headers).status_code == 404
 
 
 def test_other_seller_is_403(client: TestClient):
@@ -114,13 +81,6 @@ def test_other_seller_is_403(client: TestClient):
     headers = auth(other)
 
     assert client.get(f"/api/list/{list_id}", headers=headers).status_code == 403
-    assert (
-        client.patch(
-            f"/api/list/{list_id}", json={"name": "Fremd"}, headers=headers
-        ).status_code
-        == 403
-    )
-    assert client.delete(f"/api/list/{list_id}", headers=headers).status_code == 403
     assert client.get(f"/api/list/{list_id}", headers=auth(owner)).json()["name"]
 
 

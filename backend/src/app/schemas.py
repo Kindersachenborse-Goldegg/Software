@@ -146,15 +146,6 @@ class ListCreate(CamelModel):
         return _strip(value)
 
 
-class ListUpdate(CamelModel):
-    name: str = Field(min_length=1, max_length=255)
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def strip_name(cls, value: object) -> object:
-        return _strip(value)
-
-
 class ListRead(CamelModel):
     id: int
     user_id: int
