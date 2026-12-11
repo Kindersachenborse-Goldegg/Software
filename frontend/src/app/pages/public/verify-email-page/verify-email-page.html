@@ -1,0 +1,22 @@
+<header class="center">
+    <h1>E-Mail bestätigen</h1>
+    @if (failed()) {
+    <p>Dieser Bestätigungslink ist ungültig oder abgelaufen.</p>
+    } @else if (resource()?.state === "done") {
+    <p>Ihre E-Mail-Adresse wurde bestätigt. Sie können sich jetzt anmelden.</p>
+    } @else {
+    <p>Ihre E-Mail-Adresse wird bestätigt…</p>
+    }
+</header>
+
+@if (resource()?.state === "loading") {
+<spinner [resource]="resource()" />
+}
+
+@if (failed()) {
+<custom-button class="success" routerLink="/login">Zur Anmeldeseite</custom-button>
+}
+
+@if (resource()?.state === "done") {
+<custom-button class="success" routerLink="/login">Zur Anmeldeseite</custom-button>
+}

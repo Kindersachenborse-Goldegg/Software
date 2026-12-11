@@ -38,7 +38,8 @@ export class AuthService {
       { token: "invalid" },
       loginData,
       {
-        401: "Benutzername oder Passwort inkorrekt"
+        401: "Benutzername oder Passwort inkorrekt",
+        403: "E-Mail noch nicht bestätigt"
       });
 
     resource.subscribe(res => {

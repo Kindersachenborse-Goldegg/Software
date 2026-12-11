@@ -10,6 +10,7 @@ import { PublicListPage } from './pages/public/public-list-page/public-list-page
 import { RegisterPage } from './pages/public/register-page/register-page';
 import { ResetPasswordPage } from './pages/public/reset-password-page/reset-password-page';
 import { SetPasswordPage } from './pages/public/set-password-page/set-password-page';
+import { VerifyEmailPage } from './pages/public/verify-email-page/verify-email-page';
 
 export const routes: Routes = [
     {
@@ -31,6 +32,10 @@ export const routes: Routes = [
             {
                 path: "set-password",
                 component: SetPasswordPage
+            },
+            {
+                path: "verify-email",
+                component: VerifyEmailPage
             },
             {
                 path: "list/:id",

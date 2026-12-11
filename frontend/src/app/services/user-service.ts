@@ -38,6 +38,21 @@ export class UserService {
   }
 
   /**
+   * confirm a seller email with the secret from the mailed /public/verify-email link
+   */
+  public verifyEmail(secret: string): Observable<Resource<string>> {
+    const resource = this.apiService.post<{ secret: string }, string>(
+      "/verify-email",
+      "LOADING",
+      { secret },
+      {
+        404: "ungültiger Bestätigungslink, haben Sie die URL richtig kopiert?"
+      });
+
+    return resource;
+  }
+
+  /**
    * register a user
    */
   public register(data: RegisterModel): Observable<Resource<RegisterResponseModel>> {

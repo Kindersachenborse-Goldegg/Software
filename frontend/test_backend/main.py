@@ -43,6 +43,9 @@ class SetPasswordModel(BaseModel):
     secret: str
     password: str
 
+class VerifyEmailModel(BaseModel):
+    secret: str
+
 class RegisterModel(BaseModel):
     firstname: str
     lastname: str
@@ -178,6 +181,22 @@ async def reset_password(model: ResetPasswordModel) -> str:
             encoded = jwt.encode({"userId": user.id}, SECRET, algorithm="HS256")
             print(f"https://noah.taube.unser.dns64.de/public/set-password?sec={encoded}")
     return "OK"
+
+@app.post("/api/verify-email")
+async def verify_email(model: VerifyEmailModel) -> str:
+    try:
+        payload = jwt.decode(model.secret, SECRET, algorithms=["HS256"])
+        userId = payload["userId"]
+        for user in users:
+            if user.id == userId:
+                return "OK"
+    except:
+        pass
+
+    raise HTTPException(
+        status_code=404,
+        detail="secret nicht gefunden"
+    )
 
 @app.post("/api/set-password")
 async def set_password(model: SetPasswordModel) -> str:

@@ -262,7 +262,7 @@ def test_smtp_requires_confirmation_before_login(client: TestClient, db: Session
     )
     assert blocked.status_code == 403
     assert blocked.json()["detail"] == "E-Mail noch nicht bestätigt"
-    secret = re.search(r"sec=(\S+)", mailbox.messages[0][2])
+    secret = re.search(r"/public/verify-email\?sec=(\S+)", mailbox.messages[0][2])
     assert secret is not None
     assert client.post("/api/verify-email", json={"secret": "nope"}).status_code == 404
 
