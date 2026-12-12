@@ -74,11 +74,11 @@ export class InternalService {
        */
     public unsellItem(receiptId: number, item: SellItemModel): Observable<Resource<ReceiptModel, null>> {
         const resource = this.apiService.delete<ReceiptModel, null>(
-            "/internal/receipt/" + receiptId + "/" + item.barcode,
+            "/internal/receipt/" + receiptId + "/" + encodeURIComponent(item.barcode),
             null,
             {
-                501: "Rechnung nicht gefunden",
-                410: "Artikel nicht in dieser rechnung enthalten"
+                404: "Rechnung nicht gefunden",
+                409: "Artikel nicht in dieser Rechnung enthalten"
             });
 
         return resource;

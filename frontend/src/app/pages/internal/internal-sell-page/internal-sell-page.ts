@@ -4,18 +4,18 @@ import { form, FormRoot, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ArticleList, ArticleListConfig, VALUE } from '../../../components/article-list/article-list';
 import { ErrorList } from '../../../components/error-list/error-list';
-import { BarcodeInput } from '../../../components/form/barcode-input/barcode-input';
+import { BarcodeStringInput } from '../../../components/form/barcode-input/barcode-input';
 import { Button } from '../../../components/form/button/button';
 import { FullscreenSpinner } from '../../../components/fullscreen-spinner/fullscreen-spinner';
 import { LoadingSpinner } from '../../../components/loading-spinner/loading-spinner';
-import { InternalItemModel, ReceiptModel, SellItemModel } from '../../../models';
+import { InternalItemModel, ReceiptModel, ReceiptVoucherModel, SellItemModel } from '../../../models';
 import { getError, getValue, Resource } from '../../../services/api-service';
 import { InternalService } from '../../../services/internal-service';
 import { SoundService } from '../../../services/sound-service';
 
 @Component({
   selector: 'app-internal-sell-page',
-  imports: [BarcodeInput, Button, FormRoot, LoadingSpinner, FullscreenSpinner, ErrorList, ArticleList, CurrencyPipe],
+  imports: [BarcodeStringInput, Button, FormRoot, LoadingSpinner, FullscreenSpinner, ErrorList, ArticleList, CurrencyPipe],
   templateUrl: './internal-sell-page.html',
   styleUrl: './internal-sell-page.css',
 })
@@ -48,7 +48,9 @@ export class InternalSellPage {
         type: "danger",
         text: "bi-x-lg",
         click: (item: InternalItemModel) => {
-          const obs = this.internalService.unsellItem(this.receiptId()!, item);
+          const obs = this.internalService.unsellItem(this.receiptId()!, {
+            barcode: String(item.barcode),
+          });
           obs.subscribe(o => {
             if (o.state === "done") {
               this.receiptModel.set(o.value);
@@ -60,7 +62,7 @@ export class InternalSellPage {
     ]
   }
 
-  private model = signal<SellItemModel>({ barcode: NaN })
+  private model = signal<SellItemModel>({ barcode: "" })
   public form = form(this.model, (schemaPath) => {
     required(schemaPath.barcode, { message: "Bardcode muss angegeben werden" })
   }, {
@@ -92,7 +94,7 @@ export class InternalSellPage {
         this.soundService.playOk();
         this.receiptModel.set(val);
 
-        fieldTree().reset({ barcode: NaN })
+        fieldTree().reset({ barcode: "" })
         return null;
       }
     }
@@ -125,5 +127,17 @@ export class InternalSellPage {
 
   public submit() {
     submit(this.form);
+  }
+
+  public removeVoucher(voucher: ReceiptVoucherModel) {
+    const receiptId = this.receiptId();
+    if (receiptId === null) return;
+    const obs = this.internalService.unsellItem(receiptId, { barcode: voucher.code });
+    obs.subscribe(o => {
+      this.resource.set(o);
+      if (o.state === "done") {
+        this.receiptModel.set(o.value);
+      }
+    });
   }
 }

@@ -65,16 +65,19 @@ export interface UpdateReceiptNoteModel {
 }
 
 export interface SellItemModel {
-    barcode: number
+    barcode: string
+}
+
+export interface ReceiptVoucherModel {
+    id: number
+    code: string
+    discount: number
 }
 
 export interface ReceiptModel {
     id: number
     note: string
-    vouchers: {
-        id: number
-        discount: number
-    }[]
+    vouchers: ReceiptVoucherModel[]
     items: InternalItemModel[]
 }
 

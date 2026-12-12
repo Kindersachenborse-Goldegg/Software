@@ -1,7 +1,7 @@
 <fullscreen-spinner [resource]="fullscreenResource()" />
 <form [formRoot]="form" class="form">
-    <barcode-input label="Barcode" inputId="barcode" autocomplete="off" [formField2]="form.barcode"
-        (submit)="submit()"></barcode-input>
+    <barcode-string-input label="Barcode" inputId="barcode" autocomplete="off" [formField2]="form.barcode"
+        (submit)="submit()"></barcode-string-input>
     <error-list [form]="form" />
     <custom-button class="success">
         <spinner [resource]="resource()" /> Verkaufen
@@ -12,5 +12,17 @@
     <h3>Zu Bezahlen: {{ sum() | currency: "EUR" : "symbol" : "1.2-2" : undefined}}</h3>
     @if(receiptModel() !== null) {
     <article-list [config]="config" [items]="receiptModel()!.items" />
+    @if (receiptModel()!.vouchers.length) {
+    <ul class="vouchers">
+        @for (voucher of receiptModel()!.vouchers; track voucher.id) {
+        <li>
+            <span>Gutschein {{ voucher.code }}: −{{ voucher.discount | currency: "EUR" : "symbol" : "1.2-2" : undefined }}</span>
+            <custom-button class="danger" [isNoSubmit]="true" (click)="removeVoucher(voucher)">
+                <i class="bi bi-x-lg"></i>
+            </custom-button>
+        </li>
+        }
+    </ul>
+    }
     }
 </main>
