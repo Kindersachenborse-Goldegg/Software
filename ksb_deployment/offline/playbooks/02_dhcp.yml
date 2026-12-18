@@ -9,11 +9,115 @@
     ansible_host: "{{ server_ip }}"
 
   tasks:
-    - name: install dnsmasq
+    - name: "connect to wifi"
       become: true
-      apt:
-        name: dnsmasq
+      nmcli:
+        conn_name: upstream-wifi
+        ifname: wlan0
+        type: wifi
+        ssid: "{{ upstream_ssid }}"
+        wifi_sec:
+          key-mgmt: wpa-psk
+          psk: "{{ upstream_password }}"
+        autoconnect: true
         state: present
+
+    - name: "enable wifi"
+      become: true
+      command: "nmcli radio wifi on"
+
+    - name: "enable ip_forward"
+      become: true
+      sysctl:
+        name: net.ipv4.ip_forward
+        value: "1"
+        sysctl_set: true
+        state: present
+        reload: true
+
+    - name: "set the ip address to the configured"
+      become: true
+      nmcli:
+        conn_name: "Wired connection 1"
+        ip4: "{{ server_ip + cidr}}"
+        gw4: ""
+        dns4: []
+        method4: "manual"
+        state: "present"
+      register: ip_configure
+
+    - name: restart nic
+      become: true
+      ansible.builtin.shell:
+        cmd: sleep 1 && nmcli connection down "Wired connection 1" && nmcli connection up "Wired connection 1"
+      async: 5
+      poll: 0
+      when: ip_configure.changed
+
+    - name: "nat outbound"
+      become: true
+      iptables:
+        table: nat
+        chain: POSTROUTING
+        out_interface: wlan0
+        jump: MASQUERADE
+      notify: save iptables
+
+    - name: "forward from lan to wan"
+      become: true
+      iptables:
+        chain: FORWARD
+        in_interface: eth0
+        out_interface: wlan0
+        jump: ACCEPT
+      notify: save iptables
+
+    - name: "return traffic"
+      become: true
+      iptables:
+        chain: FORWARD
+        in_interface: wlan0
+        out_interface: eth0
+        ctstate:
+          - RELATED
+          - ESTABLISHED
+        jump: ACCEPT
+      notify: save iptables
+
+    - name: "allow incomming ssh, http and https from LAN"
+      become: true
+      iptables:
+        chain: INPUT
+        destination: "{{ server_ip }}"
+        in_interface: eth0
+        protocol: tcp
+        destination_ports:
+          - "22"
+          - "443"
+          - "80"
+        jump: ACCEPT
+      notify: save iptables
+
+    - name: "allow incomming dhcp and dns"
+      become: true
+      iptables:
+        chain: INPUT
+        destination: "{{ server_ip }}"
+        in_interface: eth0
+        protocol: udp
+        destination_ports:
+          - "53"
+          - "67"
+        jump: ACCEPT
+      notify: save iptables
+
+    - name: "deny other incomming"
+      become: true
+      iptables:
+        chain: INPUT
+        destination: "{{ server_ip }}"
+        jump: REJECT
+      notify: save iptables
 
     - name: copy dnsmasq config
       become: true
@@ -22,16 +126,21 @@
         dest: /etc/dnsmasq.conf
       notify: config changed
 
-    - name: "set the ip address to the configured"
+    - name: install packages
       become: true
-      nmcli:
-        conn_name: "Wired connection 1"
-        ip4: "{{ server_ip + cidr}}"
-        method4: "manual"
-        gw4: "{{ gateway_ip }}"
-        dns4: "{{ dns }}"
-        state: "present"
-      notify: restart nic
+      apt:
+        name:
+          - iptables-persistent
+          - dnsmasq
+          - nginx
+          - git
+          - python3-pip
+          - postgresql
+          - python3-psycopg2
+          - npm
+        state: present
+      notify:
+        - restart postgres
 
     - name: "LOCAL set to auto"
       vars:
@@ -67,55 +176,11 @@
       notify:
         - Restart sshd
 
-    - name: install ufw
-      become: true
-      apt:
-        package: ufw
-        state: present
-
-    - name: configure ufw defaults
-      become: true
-      ufw:
-        direction: "{{ item.direction }}"
-        policy: "{{ item.policy }}"
-      with_items:
-        - { direction: "incoming", policy: "deny" }
-        - { direction: "outgoing", policy: "allow" }
-      notify:
-        - Restart ufw
-
-    - name: configure ufw
-      become: true
-      ufw:
-        rule: "{{ item.rule }}"
-        port: "{{ item.port }}"
-        proto: "{{ item.proto }}"
-        direction: "in"
-      with_items:
-        - { rule: "allow", port: "22", proto: "tcp" } # ssh
-        - { rule: "allow", port: "53", proto: "udp" } # dns
-        - { rule: "allow", port: "67", proto: "udp" } # dhcp
-        - { rule: "allow", port: "443", proto: "tcp" } # https
-        - { rule: "allow", port: "80", proto: "tcp" } # http
-      notify:
-        - Restart ufw
-
-    - name: enable ufw
-      become: true
-      ufw:
-        state: enabled
-
     - name: create /etc/ksb
       become: true
       file:
         path: "/etc/ksb"
         state: directory
-
-    - name: install nginx
-      become: true
-      apt:
-        name: nginx
-        state: present
 
     - name: configure nginx
       become: true
@@ -138,30 +203,11 @@
         dest: "/etc/ksb/privkey.pem"
       notify: nginx changed
 
-    - name: install git
-      become: true
-      apt:
-        name: git
-        state: present
-
-    - name: install pip
-      become: true
-      apt:
-        name: python3-pip
-        state: present
-
     - name: install uv
       pip:
         name: uv
         state: present
         extra_args: "--break-system-packages"
-
-    - name: install postgres
-      become: true
-      apt:
-        name: postgresql
-        state: present
-      notify: restart postgres
 
     - name: enable postgres
       become: true
@@ -169,12 +215,6 @@
         name: postgresql
         enabled: true
         state: started
-
-    - name: install psycopg2
-      become: true
-      apt:
-        name: python3-psycopg2
-        state: present
 
     - name: create user
       become: true
@@ -205,12 +245,6 @@
         repo: "https://github.com/Kindersachenborse-Goldegg/Software.git"
         dest: ~/Software
       register: git_clone
-
-    - name: install npm
-      become: true
-      apt:
-        name: npm
-        state: present
 
     - name: install npm dependencies
       community.general.npm:
@@ -264,7 +298,6 @@
 
   handlers:
     - name: test dnsmasq
-      become: true
       command: "dnsmasq --test -C /etc/dnsmasq.conf"
       listen: config changed
 
@@ -289,13 +322,6 @@
         state: reloaded
       listen: nginx changed
 
-    - name: restart nic
-      become: true
-      ansible.builtin.shell:
-        cmd: sleep 1 && nmcli connection down "Wired connection 1" && nmcli connection up "Wired connection 1"
-      async: 5
-      poll: 0
-
     - name: restart local nic
       delegate_to: localhost
       ansible.builtin.shell:
@@ -309,15 +335,13 @@
         name: sshd
         state: restarted
 
-    - name: Restart ufw
-      become: true
-      systemd_service:
-        name: ufw
-        state: restarted
-
     - name: restart postgres
       become: true
       systemd:
         name: postgresql
         enabled: true
         state: restarted
+
+    - name: save iptables
+      become: true
+      command: netfilter-persistent save
