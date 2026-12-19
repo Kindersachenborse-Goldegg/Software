@@ -1,6 +1,6 @@
 import { inject, Injectable } from "@angular/core";
 import { Observable } from "rxjs";
-import { ImportItemModel, InternalItemModel, ReceiptModel, SellItemModel } from "../models";
+import { InternalImportItemRequest, InternalItemWithListAndReceiptModel, InternalItemWithListModel, InternalListWithItemsModel, InternalReceiptModelWithVouchersAndItems, InternalSellItemRequest, InternalUserWithListModel, PublicModifyItemRequest } from "../models";
 import { ApiService, Resource } from "./api-service";
 
 @Injectable({
@@ -11,8 +11,8 @@ export class InternalService {
     /**
        * import an article
        */
-    public importItem(model: ImportItemModel): Observable<Resource<InternalItemModel, null>> {
-        const resource = this.apiService.post<ImportItemModel, InternalItemModel, null>(
+    public importItem(model: InternalImportItemRequest): Observable<Resource<InternalItemWithListModel, null>> {
+        const resource = this.apiService.post<InternalImportItemRequest, InternalItemWithListModel, null>(
             "/internal/import",
             null,
             model,
@@ -28,8 +28,8 @@ export class InternalService {
     /**
        * search for an article
        */
-    public searchForItem(query: string): Observable<Resource<InternalItemModel[]>> {
-        const resource = this.apiService.get<InternalItemModel[]>(
+    public searchForItem(query: string): Observable<Resource<InternalItemWithListAndReceiptModel[]>> {
+        const resource = this.apiService.get<InternalItemWithListAndReceiptModel[]>(
             "/internal/search",
             [], {},
             {
@@ -42,8 +42,8 @@ export class InternalService {
     /**
        * create a receipt
        */
-    public createReceipt(): Observable<Resource<ReceiptModel, null>> {
-        const resource = this.apiService.post<null, ReceiptModel, null>(
+    public createReceipt(): Observable<Resource<InternalReceiptModelWithVouchersAndItems, null>> {
+        const resource = this.apiService.post<null, InternalReceiptModelWithVouchersAndItems, null>(
             "/internal/receipt",
             null,
             null,
@@ -55,8 +55,8 @@ export class InternalService {
     /**
        * sell an item
        */
-    public sellItem(receiptId: number, item: SellItemModel): Observable<Resource<ReceiptModel, null>> {
-        const resource = this.apiService.post<SellItemModel, ReceiptModel, null>(
+    public sellItem(receiptId: number, item: InternalSellItemRequest): Observable<Resource<InternalReceiptModelWithVouchersAndItems, null>> {
+        const resource = this.apiService.post<InternalSellItemRequest, InternalReceiptModelWithVouchersAndItems, null>(
             "/internal/receipt/" + receiptId,
             null,
             item,
@@ -72,8 +72,8 @@ export class InternalService {
     /**
        * unsell an item
        */
-    public unsellItem(receiptId: number, item: SellItemModel): Observable<Resource<ReceiptModel, null>> {
-        const resource = this.apiService.delete<ReceiptModel, null>(
+    public unsellItem(receiptId: number, item: InternalSellItemRequest): Observable<Resource<InternalReceiptModelWithVouchersAndItems, null>> {
+        const resource = this.apiService.delete<InternalReceiptModelWithVouchersAndItems, null>(
             "/internal/receipt/" + receiptId + "/" + item.barcode,
             null,
             {
@@ -87,13 +87,46 @@ export class InternalService {
     /**
        * read receipt based on id
        */
-    public getReceipt(receiptId: number): Observable<Resource<ReceiptModel, null>> {
-        const resource = this.apiService.get<ReceiptModel, null>(
+    public getReceipt(receiptId: number): Observable<Resource<InternalReceiptModelWithVouchersAndItems, null>> {
+        const resource = this.apiService.get<InternalReceiptModelWithVouchersAndItems, null>(
             "/internal/receipt/" + receiptId,
             null,
             {
                 501: "Rechnung nicht gefunden"
             });
+
+        return resource;
+    }
+
+    /**
+       * get all users
+       */
+    public getSellers(): Observable<Resource<InternalUserWithListModel[]>> {
+        const resource = this.apiService.get<InternalUserWithListModel[]>(
+            "/internal/sellers",
+            [],
+            {});
+
+        return resource;
+    }
+
+    /**
+       * get a list detail
+       */
+    public getList(id: number): Observable<Resource<InternalListWithItemsModel, null>> {
+        const resource = this.apiService.get<InternalListWithItemsModel, null>(
+            "/internal/list/" + id,
+            null,
+            {});
+
+        return resource;
+    }
+
+    /**
+       * change the deletion state of an item
+       */
+    public modifyItem(itemId: number, data: PublicModifyItemRequest): Observable<Resource<InternalListWithItemsModel, null>> {
+        const resource = this.apiService.post<PublicModifyItemRequest, InternalListWithItemsModel, null>(`/internal/item/${itemId}`, null, data)
 
         return resource;
     }

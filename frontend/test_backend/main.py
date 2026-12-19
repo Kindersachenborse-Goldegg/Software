@@ -100,6 +100,16 @@ class InternalPartialListModel(BaseModel):
     itemCount: int
     user: UserModel
 
+class InternalListModel(BaseModel):
+    itemCount: int
+    importedCount: int
+    returnedCount: int
+    soldCount: int
+    id: int
+    userId: int
+    name: str
+    maxItemCount: int
+
 class PartialReceiptModel(BaseModel):
     id: int
     note: str
@@ -116,6 +126,16 @@ class InternalItemModel(BaseModel):
     list: InternalPartialListModel
     receipt: PartialReceiptModel | None
 
+class InternalItemWithReceiptModel(BaseModel):
+    name: str
+    size: str | None
+    price: int
+    deleted: bool
+    imported: bool
+    barcode: int
+    positionInList: int
+    receipt: PartialReceiptModel | None
+
 
 
 class VoucherModel(BaseModel):
@@ -127,6 +147,16 @@ class ReceiptModel(BaseModel):
     note: str
     vouchers: List[VoucherModel]
     items: List[InternalItemModel]
+
+class InternalUserWithListModel(UserModel):
+    lists: list[InternalListModel]
+
+class InternalListWithItemsModel(BaseModel):
+    items: list[InternalItemWithReceiptModel]
+    id: int
+    userId: int
+    name: str
+    maxItemCount: int
 
 def readToken(header: Annotated[str, Depends(readHeader)]) -> UserModel:
     userid = int(header.split(" ", maxsplit=1)[1])
@@ -265,6 +295,37 @@ def _to_internal_item(item: ItemModel) -> InternalItemModel:
         partialReceipt = PartialReceiptModel(id=receipt.id, note=receipt.note, total=total)
     
     return InternalItemModel(**item.model_dump(), list=partialList, receipt=partialReceipt)
+
+def _to_internal_list(list: ListModel) -> InternalListModel:
+    importedCount = 0
+    itemCount = 0
+    soldCount = 0
+    returnedCount = 0
+    for item in list.items:
+        if item.deleted:
+            continue
+        itemCount += 1
+
+        if item.imported:
+            importedCount += 1
+
+        for r in receipts:
+            for i in r.items:
+                if i.barcode == item.barcode:
+                    soldCount += 1
+                    break
+            else:
+                continue
+            break
+
+    return InternalListModel(id=list.id, userId=list.userId, name=list.name, maxItemCount=list.maxItemCount, itemCount=itemCount, importedCount=importedCount, returnedCount=returnedCount, soldCount=soldCount)
+
+def _to_internal_user(user: UserModel) -> InternalUserWithListModel:
+    retl = []
+    for list in lists:
+        if list.userId == user.id:
+            retl.append(_to_internal_list(list))
+    return InternalUserWithListModel(**user.model_dump(), lists=retl)
 
 @app.get("/api/list")
 async def get_my_lists(user: Token) -> List[ListModel]:
@@ -441,3 +502,36 @@ async def getReceipt(id: int) -> ReceiptModel:
         raise HTTPException(status_code=501, detail="receipt not found")
 
     return receipt[0]
+
+@app.get("/api/internal/sellers")
+async def getUsers() -> List[InternalUserWithListModel]:
+    r = []
+    for user in users:
+        if user.role != "seller":
+            continue
+        r.append(_to_internal_user(user))
+
+    return r
+
+@app.get("/api/internal/list/{id:int}")
+async def getList(id: int) -> InternalListWithItemsModel:
+    for list in lists:
+        if list.id == id:
+            items = []
+            for item in list.items:
+                items.append(InternalItemWithReceiptModel(**_to_internal_item(item).model_dump()))
+            return InternalListWithItemsModel(id=id, userId=list.userId, name=list.name, maxItemCount=list.maxItemCount, items=items)
+
+@app.post("/api/internal/item/{id:int}")
+async def setDeletionState(id: int, dto: UpdateItemModel) -> InternalListWithItemsModel:
+    for list in lists:
+        items = []
+        found = False
+        for item in list.items:
+            if item.barcode == id:
+                item.deleted = dto.deleted
+                found = True
+            items.append(InternalItemWithReceiptModel(**_to_internal_item(item).model_dump()))
+
+        if found:
+            return InternalListWithItemsModel(id=id, userId=list.userId, name=list.name, maxItemCount=list.maxItemCount, items=items)

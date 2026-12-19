@@ -31,6 +31,7 @@
       sysctl:
         name: net.ipv4.ip_forward
         value: "1"
+        sysctl_file: /etc/sysctl.d/99-ksb.conf
         sysctl_set: true
         state: present
         reload: true
@@ -273,14 +274,14 @@
 
     - name: copy .env
       template:
-        src: ../files/env
+        src: ../files/env.j2
         dest: ~/Software/backend/.env
 
     - name: alembic upgrade
       command:
         chdir: ~/Software/backend
         cmd: "/home/{{ server_user }}/.local/bin/uv run alembic upgrade head"
-      #when: git_clone.changed
+      when: git_clone.changed
 
     - name: copy systemd service
       become: true

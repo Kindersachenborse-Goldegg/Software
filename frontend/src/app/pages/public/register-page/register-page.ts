@@ -8,11 +8,11 @@ import { CheckboxInput } from '../../../components/form/checkbox-input/checkbox-
 import { PasswordInput } from '../../../components/form/password-input/password-input';
 import { EmailInput, TelInput, TextInput } from '../../../components/form/text-input/text-input';
 import { LoadingSpinner } from '../../../components/loading-spinner/loading-spinner';
-import { RegisterModel, RegisterResponseModel } from '../../../models';
+import { PublicRegisterRequest, PublicRegisterResponse } from '../../../models';
 import { getError, Resource } from '../../../services/api-service';
 import { UserService } from '../../../services/user-service';
 
-interface RegisterFormModel extends RegisterModel {
+interface RegisterFormModel extends PublicRegisterRequest {
   password2: string
 }
 
@@ -25,7 +25,7 @@ interface RegisterFormModel extends RegisterModel {
 export class RegisterPage { // TODO rewrite to two components with routes?
   private userService = inject(UserService);
 
-  public resource = signal<Resource<RegisterResponseModel> | null>(null);
+  public resource = signal<Resource<PublicRegisterResponse> | null>(null);
   public showPopup = signal<boolean>(false);
   public isFirst = signal<boolean>(true);
 

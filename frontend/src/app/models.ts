@@ -1,19 +1,5 @@
-// LIST
-export interface ListModel {
-    id: number,
-    userId: number,
-    name: string,
-    maxItemCount: number,
-    items: PublicItemModel[]
-}
-
-export interface PrintListModel {
-    unauthenticatedUrl: string
-}
-
-
-// ITEM
-export interface PublicItemModel {
+// base models
+export interface BasicItemReadModel {
     name: string,
     size: string, // may be empty
     price: number // price in euro
@@ -22,73 +8,14 @@ export interface PublicItemModel {
     positionInList: number,
 }
 
-export interface CreateItemModel {
+export interface BasicListReadModel {
+    id: number,
+    userId: number,
     name: string,
-    size: string,
-    price: number
+    maxItemCount: number
 }
 
-export interface ModifyItemModel {
-    deleted: boolean
-}
-
-export interface ImportItemModel {
-    barcode: number
-}
-
-export interface InternalItemModel {
-    name: string
-    size: string // or empty
-    price: number
-    deleted: boolean
-    imported: boolean
-    barcode: number
-    positionInList: number
-    receipt: {
-        id: number,
-        note: string,
-        total: number
-    } | null,
-    list: {
-        name: string,
-        id: number,
-        itemCount: number,
-        importedCount: number,
-        maxItemCount: number,
-        user: UserRead
-    }
-}
-
-// SELL
-export interface UpdateReceiptNoteModel {
-    text: string
-}
-
-export interface SellItemModel {
-    barcode: number
-}
-
-export interface ReceiptModel {
-    id: number
-    note: string
-    vouchers: {
-        id: number
-        discount: number
-    }[]
-    items: InternalItemModel[]
-}
-
-// AUTH
-export interface LoginModel {
-    username: string,
-    password: string
-}
-
-export interface TokenResponseModel {
-    token: string
-}
-
-export interface UserRead {
+export interface BasicUserReadModel {
     id: number
     email: string
     nickname: string
@@ -96,21 +23,109 @@ export interface UserRead {
     lastname: string
     phone: string
     city: string
-    role: "seller" | "internal"
+    role: "seller" | "internal" | "admin"
     tnc_accepted_at: Date
 }
 
-// USER
-export interface ResetPasswordRequestModel {
-    email: string
+export interface BasicReceiptReadModel {
+    id: number
+    note: string
 }
 
-export interface ResetPasswordModel {
-    secret: string,
+export interface BasicVoucherReadModel {
+    id: number
+    discount: number
+}
+// END base models
+
+
+
+// public models
+export interface PublicListWithItemsModel extends BasicListReadModel {
+    items: BasicItemReadModel[]
+}
+// END public models
+
+
+
+// internals models
+export interface InternalListModel extends BasicListReadModel {
+    itemCount: number
+    importedCount: number
+    returnedCount: number
+    soldCount: number
+}
+
+export interface InternalListWithItemsModel extends BasicListReadModel {
+    items: InternalItemWithReceiptModel[]
+}
+
+export interface InternalItemModel extends BasicItemReadModel {
+    imported: boolean
+    returned: boolean
+}
+
+export interface InternalListWithUserModel extends InternalListModel {
+    user: BasicUserReadModel
+}
+
+export interface InternalItemWithListModel extends BasicItemReadModel {
+    list: InternalListWithUserModel
+}
+
+export interface InternalItemWithReceiptModel extends InternalItemModel { // for detail list view
+    receipt: BasicReceiptReadModel | null
+}
+
+export interface InternalItemWithListModel extends InternalItemModel { // for import
+    list: InternalListWithUserModel
+}
+
+export interface InternalItemWithListAndReceiptModel extends InternalItemWithReceiptModel, InternalItemWithListModel { // for search
+
+}
+
+export interface InternalReceiptModelWithVouchersAndItems extends BasicReceiptReadModel { // for selling
+    vouchers: BasicVoucherReadModel[]
+    items: InternalItemWithListModel[]
+}
+
+export interface InternalUserWithListModel extends BasicUserReadModel { // for users
+    lists: InternalListModel[]
+}
+
+// END internal models
+
+
+
+
+
+
+// login requests
+export interface LoginRequest {
+    username: string,
     password: string
 }
+// END login requests
 
-export interface RegisterModel {
+
+
+// login responses
+export interface LoginResponse {
+    token: string
+}
+// END login responses
+
+
+
+// public requests
+export interface PublicCreateItemRequest {
+    name: string,
+    size: string,
+    price: number
+}
+
+export interface PublicRegisterRequest {
     firstname: string
     lastname: string
     phone: string
@@ -120,6 +135,49 @@ export interface RegisterModel {
     accept_tnc: boolean
 }
 
-export interface RegisterResponseModel {
+export interface PublicModifyItemRequest {
+    deleted: boolean
+}
+
+export interface PublicResetPasswordRequest {
+    email: string
+}
+
+export interface PublicSetPasswordRequest {
+    secret: string,
+    password: string
+}
+// END public requests
+
+
+
+// public responses
+export interface PublicPrintListResponse {
+    unauthenticatedUrl: string
+}
+export interface PublicRegisterResponse {
     nickname: string
 }
+// END public responses
+
+
+
+// internal requests
+export interface InternalImportItemRequest {
+    barcode: number
+}
+export interface InternalUpdateReceiptNoteRequest {
+    text: string
+}
+export interface InternalSellItemRequest {
+    barcode: number
+}
+// END internal requests
+
+
+
+// internal responses
+export interface PublicPrintListResponse {
+    unauthenticatedUrl: string
+}
+// END internal responses

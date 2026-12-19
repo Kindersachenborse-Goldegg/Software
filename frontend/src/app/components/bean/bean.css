@@ -8,6 +8,8 @@ p {
     padding-left: 0.25rem;
     padding-right: 0.25rem;
     border-radius: var(--border-radius);
+
+    white-space: nowrap;
 }
 
 :host(.square) {

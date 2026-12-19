@@ -6,7 +6,7 @@ import { Button } from '../../components/form/button/button';
 import { PasswordInput } from '../../components/form/password-input/password-input';
 import { EmailInput } from '../../components/form/text-input/text-input';
 import { LoadingSpinner } from '../../components/loading-spinner/loading-spinner';
-import { LoginModel, TokenResponseModel } from '../../models';
+import { LoginRequest, LoginResponse } from '../../models';
 import { getError, Resource } from '../../services/api-service';
 import { AuthService } from '../../services/auth-service';
 
@@ -20,7 +20,7 @@ export class LoginPage implements OnInit {
   private authService = inject(AuthService);
   private router = inject(Router);
 
-  public resource: WritableSignal<Resource<TokenResponseModel> | null> = signal(null)
+  public resource: WritableSignal<Resource<LoginResponse> | null> = signal(null)
 
   constructor() {
 
@@ -40,7 +40,7 @@ export class LoginPage implements OnInit {
     }
   }
 
-  model = signal<LoginModel>({ username: "", password: "" })
+  model = signal<LoginRequest>({ username: "", password: "" })
   form = form(this.model, (schema) => {
     required(schema.username, { message: "Email muss ausgefüllt werden" });
     required(schema.password, { message: "Passwort muss ausgefüllt werden" });

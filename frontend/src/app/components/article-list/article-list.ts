@@ -43,55 +43,63 @@ interface Action<T> {
   disabled?: ((item: T) => boolean) | undefined
 }
 
-type ValueEntryConfig<T> =
-  {
-    type: "value"
-    getter: (item: T) => string
-    name: string
-    columnClass?: string;
-  } | {
-    type: "link"
-    getter: (item: T) => { value: string, target: string[] } | null
-    name: string
-    columnClass?: string;
-  } | {
-    type: "state"
-    getter: (item: T) => string
-  } | {
-    type: "bean"
-    getter: (item: T) => { value: string, class: string }
-    name: string
-    columnClass?: string;
-  }
+export type LinkConfig<T> = {
+  type: "link"
+  getter: (item: T) => { value: string, target: string[] } | null
+  name: string
+  columnClass?: string;
+}
+
+export type StateConfig<T> = {
+  type: "state"
+  getter: (item: T) => string
+}
+
+export type BeanConfig<T> = {
+  type: "bean"
+  getter: (item: T) => { value: string, class: string }
+  name: string
+  columnClass?: string;
+}
+
+export type ValueConfig<T> = {
+  type: "value"
+  getter: (item: T) => string
+  name: string
+  columnClass?: string;
+}
+
+export type EntryConfig<T> =
+  ValueConfig<T> | LinkConfig<T> | StateConfig<T> | BeanConfig<T>
 
 export interface ArticleListConfig<T> {
-  values: ValueEntryConfig<T>[],
+  values: EntryConfig<T>[],
   actionButtons: Action<T>[]
 }
 
-const positionInList: ValueEntryConfig<{ positionInList: number }> = {
+const positionInList: ValueConfig<{ positionInList: number }> = {
   type: "value",
   name: "Nr",
   columnClass: "position",
   getter: (item: { positionInList: number }) => item.positionInList + ""
 }
 
-const name: ValueEntryConfig<{ name: string }> = {
+const name: ValueConfig<{ name: string }> = {
   type: "value",
   name: "Name",
   getter: (item) => item.name
 }
-const size: ValueEntryConfig<{ size: string }> = {
+const size: ValueConfig<{ size: string }> = {
   type: "value",
   name: "Größe",
   getter: (item) => item.size
 }
-const barcode: ValueEntryConfig<{ barcode: number }> = {
+const barcode: ValueConfig<{ barcode: number }> = {
   type: "value",
   name: "Barcode",
   getter: (item) => item.barcode + ""
 }
-const price: ((currencyPipe: CurrencyPipe) => ValueEntryConfig<{ price: number }>) = (currencyPipe) => {
+const price: ((currencyPipe: CurrencyPipe) => ValueConfig<{ price: number }>) = (currencyPipe) => {
   return {
     type: "value",
     name: "Preis",
@@ -99,22 +107,20 @@ const price: ((currencyPipe: CurrencyPipe) => ValueEntryConfig<{ price: number }
   }
 }
 
-const deleted: ValueEntryConfig<{ deleted: boolean }> = {
+const deleted: StateConfig<{ deleted: boolean }> = {
   type: "state",
   getter: (item) => item.deleted ? "deleted" : ""
 }
 
-const list: ValueEntryConfig<{ list: { name: string, id: number } }> = {
+const list: LinkConfig<{ list: { name: string, id: number } }> = {
   type: "link",
   name: "Liste",
   getter: (item) => ({ value: item.list.name, target: ['/internal/list/', item.list.id + ""] })
 }
 
-const receipt: ValueEntryConfig<{
+const receipt: LinkConfig<{
   receipt: {
-    id: number,
-    note: string,
-    total: number
+    id: number
   } | null
 }> = {
   type: "link",
@@ -125,7 +131,7 @@ const receipt: ValueEntryConfig<{
   }
 }
 
-const itemState: ValueEntryConfig<{ imported: boolean, deleted: boolean, receipt: any | null }> = {
+const itemState: BeanConfig<{ imported: boolean, deleted: boolean, receipt: any | null }> = {
   type: "bean",
   name: "",
   getter: (item: { imported: boolean, deleted: boolean, receipt: any | null }) => {

@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { RegisterModel, RegisterResponseModel, ResetPasswordModel, ResetPasswordRequestModel } from '../models';
+import { PublicRegisterRequest, PublicRegisterResponse, PublicResetPasswordRequest, PublicSetPasswordRequest } from '../models';
 import { ApiService, Resource } from './api-service';
 
 @Injectable({
@@ -14,8 +14,8 @@ export class UserService {
    * @param data the destination email
    * @returns OK even if the user does not exist to not disclose what emails are in use
    */
-  public requestPasswordReset(data: ResetPasswordRequestModel): Observable<Resource<string>> {
-    const resource = this.apiService.post<ResetPasswordRequestModel, string>(
+  public requestPasswordReset(data: PublicResetPasswordRequest): Observable<Resource<string>> {
+    const resource = this.apiService.post<PublicResetPasswordRequest, string>(
       "/reset-password",
       "LOADING",
       data);
@@ -26,8 +26,8 @@ export class UserService {
   /**
    * reset a users password with a secret that was sent by mail
    */
-  public resetPassword(data: ResetPasswordModel): Observable<Resource<string>> {
-    const resource = this.apiService.post<ResetPasswordModel, string>(
+  public resetPassword(data: PublicSetPasswordRequest): Observable<Resource<string>> {
+    const resource = this.apiService.post<PublicSetPasswordRequest, string>(
       "/set-password",
       "LOADING",
       data, {
@@ -40,8 +40,8 @@ export class UserService {
   /**
    * register a user
    */
-  public register(data: RegisterModel): Observable<Resource<RegisterResponseModel>> {
-    const resource = this.apiService.post<RegisterModel, RegisterResponseModel>(
+  public register(data: PublicRegisterRequest): Observable<Resource<PublicRegisterResponse>> {
+    const resource = this.apiService.post<PublicRegisterRequest, PublicRegisterResponse>(
       "/register",
       { nickname: "" },
       data,

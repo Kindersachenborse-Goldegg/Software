@@ -1,0 +1,5 @@
+<div class="user-list">
+    @for(user of users(); track user.id) {
+    <user-card [user]="user" [userBean]="userBean()" [listBean]="listBean()"></user-card>
+    }
+</div>

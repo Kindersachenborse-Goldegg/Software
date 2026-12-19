@@ -8,7 +8,7 @@ import { BarcodeInput } from '../../../components/form/barcode-input/barcode-inp
 import { Button } from '../../../components/form/button/button';
 import { FullscreenSpinner } from '../../../components/fullscreen-spinner/fullscreen-spinner';
 import { LoadingSpinner } from '../../../components/loading-spinner/loading-spinner';
-import { InternalItemModel, ReceiptModel, SellItemModel } from '../../../models';
+import { InternalItemModel, InternalReceiptModelWithVouchersAndItems, InternalSellItemRequest } from '../../../models';
 import { getError, getValue, Resource } from '../../../services/api-service';
 import { InternalService } from '../../../services/internal-service';
 import { SoundService } from '../../../services/sound-service';
@@ -30,7 +30,7 @@ export class InternalSellPage {
   public receiptId = signal<number | null>(null);
   public resource = signal<Resource<any> | null>(null);
   public fullscreenResource = signal<Resource<any> | null>(null);
-  public receiptModel = signal<ReceiptModel | null>(null);
+  public receiptModel = signal<InternalReceiptModelWithVouchersAndItems | null>(null);
 
   public sum = computed(() => {
     if (this.receiptModel() === null) return 0;
@@ -60,7 +60,7 @@ export class InternalSellPage {
     ]
   }
 
-  private model = signal<SellItemModel>({ barcode: NaN })
+  private model = signal<InternalSellItemRequest>({ barcode: NaN })
   public form = form(this.model, (schemaPath) => {
     required(schemaPath.barcode, { message: "Bardcode muss angegeben werden" })
   }, {

@@ -4,6 +4,7 @@ main {}
     display: grid;
     grid-template-rows: 1fr 1fr;
     grid-template-columns: 1fr 1fr;
+    max-width: 25rem;
     gap: var(--margin);
     bottom: var(--margin);
     left: var(--margin);

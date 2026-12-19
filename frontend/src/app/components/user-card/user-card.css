@@ -1,0 +1,45 @@
+.row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.col {
+    display: flex;
+    flex-direction: column;
+}
+
+.between {
+    justify-content: space-between;
+}
+
+p {
+    margin-top: 0;
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
+.muted {
+    font-size: unset;
+}
+
+.card {
+    background-color: var(--bg-front);
+    border-radius: var(--border-radius);
+    padding: var(--margin);
+}
+
+h3 {
+    margin: 0;
+    margin-bottom: calc(var(--margin) / 2);
+}
+
+summary {
+    /*list-style-type: none;*/
+}
+
+.list {
+    gap: var(--margin);
+    margin-left: var(--margin);
+    margin-top: var(--margin);
+}

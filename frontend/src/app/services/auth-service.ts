@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { LoginModel, TokenResponseModel, UserRead } from '../models';
+import { BasicUserReadModel, LoginRequest, LoginResponse } from '../models';
 import { ApiService, Resource } from './api-service';
 
 @Injectable({
@@ -8,7 +8,7 @@ import { ApiService, Resource } from './api-service';
 })
 export class AuthService {
   private authToken: string | null = null
-  public userData: Observable<Resource<UserRead, null>> | null = null;
+  public userData: Observable<Resource<BasicUserReadModel, null>> | null = null;
 
   private apiService = inject(ApiService);
 
@@ -32,8 +32,8 @@ export class AuthService {
   /**
    * login
    */
-  public login(loginData: LoginModel): Observable<Resource<TokenResponseModel>> {
-    const resource = this.apiService.post<LoginModel, TokenResponseModel>(
+  public login(loginData: LoginRequest): Observable<Resource<LoginResponse>> {
+    const resource = this.apiService.post<LoginRequest, LoginResponse>(
       "/login",
       { token: "invalid" },
       loginData,
@@ -53,8 +53,8 @@ export class AuthService {
   }
 
   /** read the info of the current user */
-  public getMyData(): Observable<Resource<UserRead, null>> {
-    const resource = this.apiService.get<UserRead, null>("/me", null, {});
+  public getMyData(): Observable<Resource<BasicUserReadModel, null>> {
+    const resource = this.apiService.get<BasicUserReadModel, null>("/me", null, {});
 
     return resource;
   }

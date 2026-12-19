@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, input } from '@angular/core';
-import { InternalItemModel } from '../../models';
+import { InternalItemWithListModel } from '../../models';
 import { Bean } from '../bean/bean';
 
 @Component({
@@ -10,5 +10,5 @@ import { Bean } from '../bean/bean';
   styleUrl: './article-card.css',
 })
 export class ArticleCard {
-  public item = input.required<InternalItemModel>();
+  public item = input.required<InternalItemWithListModel>();
 }

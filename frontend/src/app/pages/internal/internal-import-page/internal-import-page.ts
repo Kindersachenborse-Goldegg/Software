@@ -5,7 +5,7 @@ import { ErrorList } from '../../../components/error-list/error-list';
 import { BarcodeInput } from '../../../components/form/barcode-input/barcode-input';
 import { Button } from '../../../components/form/button/button';
 import { LoadingSpinner } from '../../../components/loading-spinner/loading-spinner';
-import { InternalItemModel } from '../../../models';
+import { InternalItemWithListModel } from '../../../models';
 import { getError, Resource } from '../../../services/api-service';
 import { InternalService } from '../../../services/internal-service';
 import { SoundService } from '../../../services/sound-service';
@@ -20,8 +20,8 @@ export class InternalImportPage {
   private internalService = inject(InternalService);
   private soundService = inject(SoundService);
 
-  public resource = signal<Resource<InternalItemModel, null> | null>(null)
-  public lastArticle = signal<InternalItemModel | null>(null);
+  public resource = signal<Resource<InternalItemWithListModel, null> | null>(null)
+  public lastArticle = signal<InternalItemWithListModel | null>(null);
 
   private model = signal<{ barcode: number }>({ barcode: NaN })
   public form = form(this.model, (schemaPath) => {

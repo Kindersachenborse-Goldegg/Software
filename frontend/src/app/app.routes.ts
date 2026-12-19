@@ -1,8 +1,10 @@
 import { Routes } from '@angular/router';
 import { InternalHomePage } from './pages/internal/internal-home-page/internal-home-page';
 import { InternalImportPage } from './pages/internal/internal-import-page/internal-import-page';
+import { InternalListPage } from './pages/internal/internal-list-page/internal-list-page';
 import { InternalSearchPage } from './pages/internal/internal-search-page/internal-search-page';
 import { InternalSellPage } from './pages/internal/internal-sell-page/internal-sell-page';
+import { InternalUserPage } from './pages/internal/internal-user-page/internal-user-page';
 import { LoginPage } from './pages/login-page/login-page';
 import { PublicBase } from './pages/public/public-base/public-base';
 import { PublicHomePage } from './pages/public/public-home-page/public-home-page';
@@ -55,6 +57,14 @@ export const routes: Routes = [
             {
                 path: "search",
                 component: InternalSearchPage
+            },
+            {
+                path: "users",
+                component: InternalUserPage
+            },
+            {
+                path: "list/:id",
+                component: InternalListPage
             },
             {
                 path: "sell",

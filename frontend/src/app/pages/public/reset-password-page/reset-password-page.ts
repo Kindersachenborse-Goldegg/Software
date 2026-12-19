@@ -6,7 +6,7 @@ import { ErrorList } from '../../../components/error-list/error-list';
 import { Button } from '../../../components/form/button/button';
 import { EmailInput } from '../../../components/form/text-input/text-input';
 import { LoadingSpinner } from '../../../components/loading-spinner/loading-spinner';
-import { ResetPasswordRequestModel } from '../../../models';
+import { PublicResetPasswordRequest } from '../../../models';
 import { getError, Resource } from '../../../services/api-service';
 import { UserService } from '../../../services/user-service';
 
@@ -22,7 +22,7 @@ export class ResetPasswordPage {
   public resource = signal<Resource<string> | null>(null);
   public showPopup = signal<boolean>(false);
 
-  public model = signal<ResetPasswordRequestModel>({ email: "" })
+  public model = signal<PublicResetPasswordRequest>({ email: "" })
   public form = form(this.model, (schema) => {
     required(schema.email, { message: "Email muss ausgefüllt werden" })
   },

@@ -1,0 +1,5 @@
+.user-list {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--margin) / 2);
+}

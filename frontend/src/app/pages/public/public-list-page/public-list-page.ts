@@ -8,7 +8,7 @@ import { Button } from '../../../components/form/button/button';
 import { NumberInput, TextInput } from '../../../components/form/text-input/text-input';
 import { FullscreenSpinner } from '../../../components/fullscreen-spinner/fullscreen-spinner';
 import { LoadingSpinner } from '../../../components/loading-spinner/loading-spinner';
-import { CreateItemModel, ListModel, PublicItemModel } from '../../../models';
+import { BasicItemReadModel, PublicCreateItemRequest, PublicListWithItemsModel } from '../../../models';
 import { getError, getValue, Resource } from '../../../services/api-service';
 import { PublicListSerivce } from '../../../services/public-list-serivce';
 
@@ -20,7 +20,7 @@ import { PublicListSerivce } from '../../../services/public-list-serivce';
 })
 export class PublicListPage {
   private currencyPipe = inject(CurrencyPipe);
-  public config: ArticleListConfig<PublicItemModel> = {
+  public config: ArticleListConfig<BasicItemReadModel> = {
     values: [
       VALUE.positionInList,
       VALUE.name,
@@ -34,23 +34,23 @@ export class PublicListPage {
       {
         type: "danger",
         text: "bi-trash",
-        click: (item: PublicItemModel, event: MouseEvent) => {
+        click: (item: BasicItemReadModel, event: MouseEvent) => {
           return this.listService.modifyItem(item.barcode, { deleted: true })
         },
-        when(item: PublicItemModel) {
+        when(item: BasicItemReadModel) {
           return !item.deleted;
         },
       },
       {
         type: "success",
         text: "bi-arrow-counterclockwise",
-        click: (item: PublicItemModel, event: MouseEvent) => {
+        click: (item: BasicItemReadModel, event: MouseEvent) => {
           return this.listService.modifyItem(item.barcode, { deleted: false })
         },
-        when(item: PublicItemModel) {
+        when(item: BasicItemReadModel) {
           return item.deleted;
         },
-        disabled: (item: PublicItemModel) => {
+        disabled: (item: BasicItemReadModel) => {
           return this.itemcount() >= this.list()!.maxItemCount;
         },
       }
@@ -62,7 +62,7 @@ export class PublicListPage {
 
   public listId = signal<number | null>(null);
   public itemcount = signal<number>(0);
-  public list = computed<ListModel | null>(() => {
+  public list = computed<PublicListWithItemsModel | null>(() => {
     if (this.listId() === null) {
       return null;
     }
@@ -71,7 +71,7 @@ export class PublicListPage {
   })
 
   public resource = signal<Resource<any> | null>(null)
-  private model = signal<CreateItemModel>({ name: "", price: NaN, size: "" });
+  private model = signal<PublicCreateItemRequest>({ name: "", price: NaN, size: "" });
   public form = form(this.model, (schema) => {
     required(schema.name, { message: "Der Name muss angegeben werden" })
     required(schema.price, { message: "Der Preis muss angegeben werden" })

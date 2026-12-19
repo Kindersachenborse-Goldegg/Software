@@ -1,0 +1,43 @@
+<details class="col card">
+    <summary>
+        <div class="row between">
+            <h3>{{ user().nickname }}</h3>
+
+            <bean [class]="userBean().getter(user()).class"
+                [class.square]="userBean().getter(user()).value.startsWith('bi')">
+                @if(userBean().getter(user()).value.startsWith("bi")) {
+                <i [class]="['bi', userBean().getter(user()).value]"></i>
+                } @else {
+                {{ userBean().getter(user()).value }}
+                }
+            </bean>
+        </div>
+        <div class="row between">
+            <p>{{ user().firstname }} {{ user().lastname }}</p>
+            <p>{{ user().city }}</p>
+        </div>
+    </summary>
+
+    <div class="row between">
+        <p class="muted">{{ user().email }}</p>
+        <p class="muted">{{ user().phone }}</p>
+    </div>
+
+    <div class="col list">
+        @for (list of user().lists; track list.id) {
+        <div class="row between">
+            <h3 [routerLink]="['/internal','list',list.id]">{{ list.name }} <i
+                    class="bi bi-box-arrow-up-right small"></i></h3>
+
+            <bean [class]="listBean().getter(list).class"
+                [class.square]="listBean().getter(list).value.startsWith('bi')">
+                @if(listBean().getter(list).value.startsWith("bi")) {
+                <i [class]="['bi', listBean().getter(list).value]"></i>
+                } @else {
+                {{ listBean().getter(list).value }}
+                }
+            </bean>
+        </div>
+        }
+    </div>
+</details>

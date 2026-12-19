@@ -1,6 +1,6 @@
 import { Component, effect, input, signal } from '@angular/core';
 import { RouterLink, UrlTree } from '@angular/router';
-import { ListModel } from '../../models';
+import { PublicListWithItemsModel } from '../../models';
 import { Bean } from '../bean/bean';
 
 @Component({
@@ -10,7 +10,7 @@ import { Bean } from '../bean/bean';
   styleUrl: './mobile-list-overview.css',
 })
 export class MobileListOverview {
-  public list = input.required<ListModel>();
+  public list = input.required<PublicListWithItemsModel>();
   public routerLink2 = input.required<string | readonly any[] | UrlTree | null | undefined>();
   public colorClass = signal<string>("");
   public itemcount = signal<number>(0);
