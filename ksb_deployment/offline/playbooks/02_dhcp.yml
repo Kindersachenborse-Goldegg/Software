@@ -55,6 +55,18 @@
       poll: 0
       when: ip_configure.changed
 
+    # Drop leftover filter rules from earlier runs (the LAN-IP-only REJECT
+    # left wlan0 and unmatched FORWARD at the default ACCEPT policy).
+    - name: "flush filter INPUT and FORWARD"
+      become: true
+      iptables:
+        chain: "{{ item }}"
+        flush: true
+      loop:
+        - INPUT
+        - FORWARD
+      notify: save iptables
+
     - name: "nat outbound"
       become: true
       iptables:
@@ -85,11 +97,46 @@
         jump: ACCEPT
       notify: save iptables
 
+    - name: "deny other forwarded"
+      become: true
+      iptables:
+        chain: FORWARD
+        jump: REJECT
+      notify: save iptables
+
+    - name: "allow loopback"
+      become: true
+      iptables:
+        chain: INPUT
+        in_interface: lo
+        jump: ACCEPT
+      notify: save iptables
+
+    - name: "allow established inbound"
+      become: true
+      iptables:
+        chain: INPUT
+        ctstate:
+          - RELATED
+          - ESTABLISHED
+        jump: ACCEPT
+      notify: save iptables
+
+    - name: "allow dhcp client on wan"
+      become: true
+      iptables:
+        chain: INPUT
+        in_interface: wlan0
+        protocol: udp
+        destination_ports:
+          - "68"
+        jump: ACCEPT
+      notify: save iptables
+
     - name: "allow incomming ssh, http and https from LAN"
       become: true
       iptables:
         chain: INPUT
-        destination: "{{ server_ip }}"
         in_interface: eth0
         protocol: tcp
         destination_ports:
@@ -99,11 +146,10 @@
         jump: ACCEPT
       notify: save iptables
 
-    - name: "allow incomming dhcp and dns"
+    - name: "allow incomming dhcp and dns from LAN"
       become: true
       iptables:
         chain: INPUT
-        destination: "{{ server_ip }}"
         in_interface: eth0
         protocol: udp
         destination_ports:
@@ -116,7 +162,6 @@
       become: true
       iptables:
         chain: INPUT
-        destination: "{{ server_ip }}"
         jump: REJECT
       notify: save iptables
 
