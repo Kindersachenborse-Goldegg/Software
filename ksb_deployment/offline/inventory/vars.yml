@@ -19,4 +19,5 @@ db_user: ksb
 db_pass: ksb
 db_db: ksb
 
-secret_key: this-is-a-test-secret-key-and-again-this-is-a-test-secret-key
+# JWT signing key is generated on the server at /etc/ksb/secret_key.
+# Never commit a real SECRET_KEY; the public repo is readable by sale attendees.

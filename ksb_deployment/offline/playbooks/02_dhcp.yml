@@ -272,10 +272,36 @@
         cmd: "/home/{{ server_user }}/.local/bin/uv sync"
       when: git_clone.changed
 
+    - name: generate app secret if missing
+      become: true
+      ansible.builtin.shell: |
+        set -euo pipefail
+        if [ ! -s /etc/ksb/secret_key ]; then
+          umask 077
+          openssl rand -base64 48 > /etc/ksb/secret_key.tmp
+          mv /etc/ksb/secret_key.tmp /etc/ksb/secret_key
+        fi
+
+    - name: restrict app secret permissions
+      become: true
+      ansible.builtin.file:
+        path: /etc/ksb/secret_key
+        owner: "{{ server_user }}"
+        group: "{{ server_user }}"
+        mode: "0600"
+
+    - name: read app secret
+      become: true
+      ansible.builtin.slurp:
+        src: /etc/ksb/secret_key
+      register: ksb_secret_file
+
     - name: copy .env
       template:
         src: ../files/env.j2
         dest: ~/Software/backend/.env
+        mode: "0600"
+      register: ksb_env
 
     - name: alembic upgrade
       command:
@@ -296,6 +322,13 @@
         name: ksb-backend
         enabled: true
         state: started
+
+    - name: restart ksb-backend after env change
+      become: true
+      systemd:
+        name: ksb-backend
+        state: restarted
+      when: ksb_env.changed
 
   handlers:
     - name: test dnsmasq
