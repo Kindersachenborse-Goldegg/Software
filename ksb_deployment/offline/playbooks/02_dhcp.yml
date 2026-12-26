@@ -1,4 +1,4 @@
-- name: Setup a dhcp and dns server
+- name: Setup a dhcp and dns server # TODO fix iptable nat
   hosts: server
   gather_facts: false
   vars_files:

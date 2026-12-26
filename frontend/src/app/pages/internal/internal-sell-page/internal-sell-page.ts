@@ -11,6 +11,7 @@ import { LoadingSpinner } from '../../../components/loading-spinner/loading-spin
 import { InternalItemModel, InternalReceiptModelWithVouchersAndItems, InternalSellItemRequest } from '../../../models';
 import { getError, getValue, Resource } from '../../../services/api-service';
 import { InternalService } from '../../../services/internal-service';
+import { PrintService } from '../../../services/print-service';
 import { SoundService } from '../../../services/sound-service';
 
 @Component({
@@ -26,6 +27,7 @@ export class InternalSellPage {
   private soundService = inject(SoundService);
   private router = inject(Router);
   private location = inject(Location);
+  private printService = inject(PrintService);
 
   public receiptId = signal<number | null>(null);
   public resource = signal<Resource<any> | null>(null);
@@ -125,5 +127,12 @@ export class InternalSellPage {
 
   public submit() {
     submit(this.form);
+  }
+
+  public async print() {
+    const obs = this.internalService.printReceipt(this.receiptId()!);
+    const value = (await getValue(obs))!;
+
+    this.printService.print(value.unauthenticatedUrl);
   }
 }

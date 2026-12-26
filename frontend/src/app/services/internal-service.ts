@@ -1,6 +1,6 @@
 import { inject, Injectable } from "@angular/core";
 import { Observable } from "rxjs";
-import { InternalImportItemRequest, InternalItemWithListAndReceiptModel, InternalItemWithListModel, InternalListWithItemsModel, InternalReceiptModelWithVouchersAndItems, InternalSellItemRequest, InternalUserWithListModel, PublicModifyItemRequest } from "../models";
+import { InternalImportItemRequest, InternalItemWithListAndReceiptModel, InternalItemWithListModel, InternalListWithItemsModel, InternalReceiptModelWithVouchersAndItems, InternalSellItemRequest, InternalUserWithListModel, PublicModifyItemRequest, PublicPrintListResponse } from "../models";
 import { ApiService, Resource } from "./api-service";
 
 @Injectable({
@@ -127,6 +127,12 @@ export class InternalService {
        */
     public modifyItem(itemId: number, data: PublicModifyItemRequest): Observable<Resource<InternalListWithItemsModel, null>> {
         const resource = this.apiService.post<PublicModifyItemRequest, InternalListWithItemsModel, null>(`/internal/item/${itemId}`, null, data)
+
+        return resource;
+    }
+
+    public printReceipt(receiptId: number): Observable<Resource<PublicPrintListResponse, null>> {
+        const resource = this.apiService.post<null, PublicPrintListResponse, null>(`/internal/receipt/${receiptId}/print`, null, null)
 
         return resource;
     }

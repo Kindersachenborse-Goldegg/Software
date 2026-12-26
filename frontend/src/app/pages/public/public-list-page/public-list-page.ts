@@ -10,6 +10,7 @@ import { FullscreenSpinner } from '../../../components/fullscreen-spinner/fullsc
 import { LoadingSpinner } from '../../../components/loading-spinner/loading-spinner';
 import { BasicItemReadModel, PublicCreateItemRequest, PublicListWithItemsModel } from '../../../models';
 import { getError, getValue, Resource } from '../../../services/api-service';
+import { PrintService } from '../../../services/print-service';
 import { PublicListSerivce } from '../../../services/public-list-serivce';
 
 @Component({
@@ -59,6 +60,7 @@ export class PublicListPage {
 
   private activatedRoute = inject(ActivatedRoute);
   public listService = inject(PublicListSerivce);
+  private printService = inject(PrintService);
 
   public listId = signal<number | null>(null);
   public itemcount = signal<number>(0);
@@ -115,18 +117,7 @@ export class PublicListPage {
 
     const url = await getValue(observable);
     if (url) {
-      const iframe = document.createElement("iframe");
-      iframe.src = url.unauthenticatedUrl;
-      iframe.style = "display: none;"
-
-      iframe.addEventListener("load", (ev) => {
-        iframe.contentWindow?.print()
-        setTimeout(() => {
-          document.body.removeChild(iframe);
-        }, 20)
-      })
-
-      document.body.appendChild(iframe)
+      this.printService.print(url.unauthenticatedUrl);
     }
   }
 }

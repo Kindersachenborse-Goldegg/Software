@@ -535,3 +535,5 @@ async def setDeletionState(id: int, dto: UpdateItemModel) -> InternalListWithIte
 
         if found:
             return InternalListWithItemsModel(id=id, userId=list.userId, name=list.name, maxItemCount=list.maxItemCount, items=items)
+
+# TODO implement /api/internal/receipt/{id}/print and corresponding unauthenticatedUrl just like list print

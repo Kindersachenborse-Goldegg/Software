@@ -9,7 +9,17 @@
 </form>
 
 <main>
-    <h3>Zu Bezahlen: {{ sum() | currency: "EUR" : "symbol" : "1.2-2" : undefined}}</h3>
+    <div class="row">
+        <h3>Zu bezahlen: {{ sum() | currency: "EUR" : "symbol" : "1.2-2" : undefined}}</h3>
+        <custom-button class="success" (click)="print()" [disabled]="receiptModel() == null">
+            @if (resource() === null || resource()?.state === "done") {
+            <i class="bi bi-printer"></i>
+            } @else {
+            <spinner [resource]="resource()" />
+            }
+        </custom-button>
+    </div>
+
     @if(receiptModel() !== null) {
     <article-list [config]="config" [items]="receiptModel()!.items" />
     }
