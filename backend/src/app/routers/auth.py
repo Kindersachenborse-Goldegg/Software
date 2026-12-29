@@ -52,7 +52,7 @@ def register(
 
     seller_count = db.scalar(select(func.count()).where(User.role == "seller"))
     if seller_count >= settings.max_users:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "keine Plätze mehr frei")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Keine Plätze mehr frei")
 
     # nickname needs the id, which postgres assigns on insert
     user = User(
@@ -85,7 +85,7 @@ def verify_email(data: VerifyEmailRequest, db: Db, settings: AppSettings) -> str
     user_id = decode_email_verify_token(data.secret)
     user = db.get(User, user_id) if user_id is not None else None
     if user is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "secret nicht gefunden")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ungültiger Link")
 
     if user.email_verified_at is None:
         user.email_verified_at = datetime.now(UTC)
@@ -145,7 +145,7 @@ def set_password(data: SetPasswordRequest, db: Db) -> str:
     user_id = decode_password_reset_token(data.secret)
     user = db.get(User, user_id) if user_id is not None else None
     if user is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "secret nicht gefunden")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ungültiger Link")
     user.password_hash = hash_password(data.password)
     db.commit()
     return "OK"

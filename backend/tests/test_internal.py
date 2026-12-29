@@ -4,12 +4,15 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import SessionLocal
+from app.main import app
+from app.models import AuditEvent, Item, List, User
 from app.security import create_access_token, hash_password
-from app.models import Item, List, User
 from tests.conftest import auth, register_and_login
 from tests.test_items import add_item
 from tests.test_lists import create_list
+from tests.test_vouchers import _admin
 
 
 def _staff(client, db: Session, email: str = "staff@example.com") -> str:
@@ -57,8 +60,11 @@ def test_import_marks_the_item_and_reports_the_list(client, db: Session):
     assert body["barcode"] == barcode
     assert body["positionInList"] == 1
     assert body["list"]["id"] == list_id
+    assert body["list"]["userId"] > 0
     assert body["list"]["itemCount"] == 1
     assert body["list"]["importedCount"] == 1
+    assert body["list"]["returnedCount"] == 0
+    assert body["list"]["soldCount"] == 0
     assert body["list"]["maxItemCount"] == listed["maxItemCount"]
     assert body["list"]["user"]["nickname"]
     assert "password" not in response.text
@@ -260,5 +266,312 @@ def test_search_finds_items_and_shows_the_sale(client, db: Session):
     sold = client.get(
         "/api/internal/search", params={"query": "104"}, headers=auth(staff)
     )
-    assert sold.json()[0]["receipt"]["id"] == sale_id
-    assert sold.json()[0]["receipt"]["note"] == ""
+    sold_item = next(row for row in sold.json() if row["barcode"] == barcode)
+    assert sold_item["receipt"]["id"] == sale_id
+    assert sold_item["receipt"]["note"] == ""
+    assert sold_item["list"]["soldCount"] == 1
+
+
+def test_sellers_returns_seller_users_and_list_counts(client, db: Session):
+    _, seller_with_items = register_and_login(client, "seller-one@example.com")
+    register_and_login(client, "seller-two@example.com")
+    staff = _staff(client, db, "sellers-staff@example.com")
+    _admin(client, db, "sellers-admin@example.com")
+
+    list_id = create_list(client, seller_with_items)[0]["id"]
+    first = add_item(client, seller_with_items, list_id, name="A", price=5, size="")
+    second = add_item(client, seller_with_items, list_id, name="B", price=6, size="")
+    third = add_item(client, seller_with_items, list_id, name="C", price=7, size="")
+    fourth = add_item(client, seller_with_items, list_id, name="D", price=8, size="")
+
+    b1 = first["items"][0]["barcode"]
+    b2 = second["items"][-1]["barcode"]
+    b3 = third["items"][-1]["barcode"]
+    b4 = fourth["items"][-1]["barcode"]
+
+    for barcode in (b2, b3, b4):
+        assert (
+            client.post(
+                "/api/internal/import", json={"barcode": barcode}, headers=auth(staff)
+            ).status_code
+            == 200
+        )
+
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
+    assert (
+        client.post(
+            f"/api/internal/receipt/{sale_id}",
+            json={"barcode": b2},
+            headers=auth(staff),
+        ).status_code
+        == 200
+    )
+
+    returned_item = db.scalar(select(Item).where(Item.barcode == str(b3)))
+    assert returned_item is not None
+    returned_item.returned = True
+    db.commit()
+
+    assert (
+        client.post(
+            f"/api/item/{b4}", json={"deleted": True}, headers=auth(seller_with_items)
+        ).status_code
+        == 200
+    )
+
+    response = client.get("/api/internal/sellers", headers=auth(staff))
+    assert response.status_code == 200
+    assert "password" not in response.text
+    rows = response.json()
+    emails = [row["email"] for row in rows]
+    assert "seller-one@example.com" in emails
+    assert "seller-two@example.com" in emails
+    assert "sellers-staff@example.com" not in emails
+    assert "sellers-admin@example.com" not in emails
+    assert all(row["role"] == "seller" for row in rows)
+
+    one = next(row for row in rows if row["email"] == "seller-one@example.com")
+    assert set(one) == {
+        "id",
+        "email",
+        "nickname",
+        "firstname",
+        "lastname",
+        "phone",
+        "city",
+        "role",
+        "sellerNumber",
+        "tnc_accepted_at",
+        "lists",
+    }
+    assert len(one["lists"]) == 1
+    summary = one["lists"][0]
+    assert set(summary) == {
+        "id",
+        "userId",
+        "name",
+        "maxItemCount",
+        "itemCount",
+        "importedCount",
+        "returnedCount",
+        "soldCount",
+    }
+    assert summary["id"] == list_id
+    assert summary["userId"] == one["id"]
+    assert summary["maxItemCount"] == get_settings().max_items_per_list
+    assert summary["itemCount"] == 3
+    assert summary["importedCount"] == 2
+    assert summary["returnedCount"] == 1
+    assert summary["soldCount"] == 1
+    assert b1 != b2
+
+    two = next(row for row in rows if row["email"] == "seller-two@example.com")
+    assert two["lists"] == []
+
+
+def test_internal_list_detail_includes_deleted_and_receipt(client, db: Session):
+    _, seller = register_and_login(client, "detail-seller@example.com")
+    staff = _staff(client, db, "detail-staff@example.com")
+    me = client.get("/api/me", headers=auth(seller)).json()
+    list_id = create_list(client, seller)[0]["id"]
+    first = add_item(client, seller, list_id, name="Hose", price=10, size="104")
+    second = add_item(client, seller, list_id, name="Shirt", price=5, size="")
+    b1 = first["items"][0]["barcode"]
+    b2 = second["items"][-1]["barcode"]
+
+    assert (
+        client.post(
+            "/api/internal/import", json={"barcode": b1}, headers=auth(staff)
+        ).status_code
+        == 200
+    )
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
+    assert (
+        client.post(
+            f"/api/internal/receipt/{sale_id}",
+            json={"barcode": b1},
+            headers=auth(staff),
+        ).status_code
+        == 200
+    )
+    assert (
+        client.patch(
+            f"/api/internal/receipt/{sale_id}",
+            json={"note": "Bar"},
+            headers=auth(staff),
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            f"/api/item/{b2}", json={"deleted": True}, headers=auth(seller)
+        ).status_code
+        == 200
+    )
+
+    response = client.get(f"/api/internal/list/{list_id}", headers=auth(staff))
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"id", "userId", "name", "maxItemCount", "items"}
+    assert body["id"] == list_id
+    assert body["userId"] == me["id"]
+    assert body["maxItemCount"] == get_settings().max_items_per_list
+    assert len(body["items"]) == 2
+
+    item_keys = {
+        "name",
+        "size",
+        "price",
+        "deleted",
+        "imported",
+        "returned",
+        "barcode",
+        "positionInList",
+        "receipt",
+    }
+    assert set(body["items"][0]) == item_keys
+    assert set(body["items"][1]) == item_keys
+    assert body["items"][0]["barcode"] == b1
+    assert body["items"][0]["positionInList"] == 1
+    assert body["items"][0]["deleted"] is False
+    assert body["items"][0]["imported"] is True
+    assert body["items"][0]["receipt"] == {"id": sale_id, "note": "Bar", "total": 10}
+    assert body["items"][1]["barcode"] == b2
+    assert body["items"][1]["positionInList"] == 2
+    assert body["items"][1]["deleted"] is True
+    assert body["items"][1]["receipt"] is None
+
+    missing = client.get("/api/internal/list/999999", headers=auth(staff))
+    assert missing.status_code == 404
+    assert missing.json()["detail"] == "Liste nicht gefunden"
+
+
+def test_internal_item_delete_restore_and_cap(client, db: Session):
+    _, seller = register_and_login(client, "toggle-seller@example.com")
+    staff = _staff(client, db, "toggle-staff@example.com")
+    list_id = create_list(client, seller)[0]["id"]
+    barcode = add_item(client, seller, list_id, name="Jacke", price=12, size="110")[
+        "items"
+    ][0]["barcode"]
+
+    deleted = client.post(
+        f"/api/internal/item/{barcode}",
+        json={"deleted": True},
+        headers=auth(staff),
+    )
+    assert deleted.status_code == 200
+    assert set(deleted.json()) == {"id", "userId", "name", "maxItemCount", "items"}
+    assert deleted.json()["id"] == list_id
+    assert deleted.json()["items"][0]["deleted"] is True
+
+    restored = client.post(
+        f"/api/internal/item/{barcode}",
+        json={"deleted": False},
+        headers=auth(staff),
+    )
+    assert restored.status_code == 200
+    assert restored.json()["items"][0]["deleted"] is False
+
+    stored = db.scalar(select(Item).where(Item.barcode == str(barcode)))
+    assert stored is not None
+    actions = db.scalars(
+        select(AuditEvent.action)
+        .where(
+            AuditEvent.subject_type == "item",
+            AuditEvent.subject_id == stored.id,
+        )
+        .order_by(AuditEvent.id.desc())
+        .limit(2)
+    ).all()
+    assert actions == ["restore", "delete"]
+
+    capped = get_settings().model_copy(update={"max_items_per_list": 1})
+    app.dependency_overrides[get_settings] = lambda: capped
+    assert (
+        client.post(
+            f"/api/internal/item/{barcode}",
+            json={"deleted": True},
+            headers=auth(staff),
+        ).status_code
+        == 200
+    )
+    add_item(client, seller, list_id, name="Muetze", price=4, size="")
+    blocked = client.post(
+        f"/api/internal/item/{barcode}",
+        json={"deleted": False},
+        headers=auth(staff),
+    )
+    assert blocked.status_code == 403
+    assert blocked.json()["detail"] == "Keine Artikel mehr frei"
+
+    missing = client.post(
+        "/api/internal/item/1234567890123",
+        json={"deleted": True},
+        headers=auth(staff),
+    )
+    assert missing.status_code == 404
+    assert missing.json()["detail"] == "Artikel nicht gefunden"
+
+
+def test_internal_item_rejects_sold_item(client, db: Session):
+    _, seller = register_and_login(client, "sold-toggle-seller@example.com")
+    staff = _staff(client, db, "sold-toggle-staff@example.com")
+    list_id = create_list(client, seller)[0]["id"]
+    barcode = add_item(client, seller, list_id, name="Schuhe", price=15, size="28")[
+        "items"
+    ][0]["barcode"]
+    assert (
+        client.post(
+            "/api/internal/import", json={"barcode": barcode}, headers=auth(staff)
+        ).status_code
+        == 200
+    )
+    sale_id = client.post("/api/internal/receipt", headers=auth(staff)).json()["id"]
+    assert (
+        client.post(
+            f"/api/internal/receipt/{sale_id}",
+            json={"barcode": barcode},
+            headers=auth(staff),
+        ).status_code
+        == 200
+    )
+
+    response = client.post(
+        f"/api/internal/item/{barcode}",
+        json={"deleted": True},
+        headers=auth(staff),
+    )
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Artikel bereits verkauft"
+    stored = db.scalar(select(Item).where(Item.barcode == str(barcode)))
+    assert stored is not None and stored.deleted is False
+
+
+def test_internal_seller_list_and_item_require_internal_role(client, db: Session):
+    _, seller = register_and_login(client, "role-seller@example.com")
+    admin = _admin(client, db, "role-admin@example.com")
+    list_id = create_list(client, seller)[0]["id"]
+    barcode = add_item(client, seller, list_id)["items"][0]["barcode"]
+
+    calls = [
+        ("get", "/api/internal/sellers", None),
+        ("get", f"/api/internal/list/{list_id}", None),
+        ("post", f"/api/internal/item/{barcode}", {"deleted": True}),
+    ]
+    for method, path, payload in calls:
+        kwargs = {"json": payload} if payload is not None else {}
+        assert getattr(client, method)(path, **kwargs).status_code == 401
+        assert (
+            getattr(client, method)(
+                path, headers={"Authorization": "Bearer kaputt"}, **kwargs
+            ).status_code
+            == 401
+        )
+        assert (
+            getattr(client, method)(path, headers=auth(seller), **kwargs).status_code
+            == 403
+        )
+        assert (
+            getattr(client, method)(path, headers=auth(admin), **kwargs).status_code
+            == 403
+        )

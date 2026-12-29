@@ -2,8 +2,7 @@ import hashlib
 import hmac
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -11,7 +10,7 @@ from app.config import Settings, get_settings
 from app.db import LOCK_LIST_ITEMS, LOCK_USER_LISTS, advisory_lock, get_db
 from app.models import Item, List
 from app.present import seller_list
-from app.printing import generate_ean13, render_print_html
+from app.printing import generate_ean13, render_print_pdf
 from app.schemas import ItemCreate, ItemDeleted, PrintLink, SellerList
 from app.security import SellerUser
 
@@ -28,7 +27,7 @@ def owned_list(db: Session, user_id: int, list_id: int) -> List:
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Liste nicht gefunden")
     if row.user_id != user_id:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "nur eigene Listen")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Nur eigene Listen")
     return row
 
 
@@ -62,9 +61,7 @@ def _active_count(db: Session, list_id: int) -> int:
 
 def _reject_sold(row: Item) -> None:
     if row.sold_at is not None:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "verkaufte Artikel können nicht geändert werden"
-        )
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Artikel bereits verkauft")
 
 
 @router.get("/list")
@@ -83,7 +80,7 @@ def create_list(user: SellerUser, db: Db, settings: AppSettings) -> list[SellerL
     _lock_user(db, user.id)
     count = db.scalar(select(func.count()).where(List.user_id == user.id)) or 0
     if count >= settings.max_lists_per_seller:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "keine Listen mehr frei")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Keine Listen mehr frei")
 
     db.add(List(user_id=user.id, name=_list_name(db, user.id, user.username)))
     db.commit()
@@ -103,9 +100,11 @@ def print_secret(list_id: int) -> str:
 
 
 def _secret_matches(given: str, expected: str) -> bool:
-    if len(given) != len(expected):
+    given_bytes = given.encode("utf-8")
+    expected_bytes = expected.encode("utf-8")
+    if len(given_bytes) != len(expected_bytes):
         return False
-    return hmac.compare_digest(given, expected)
+    return hmac.compare_digest(given_bytes, expected_bytes)
 
 
 @router.post("/list/{list_id}/print")
@@ -116,7 +115,7 @@ def create_print_link(list_id: int, user: SellerUser, db: Db) -> PrintLink:
 
 
 @router.get("/list/{list_id}/print/{secret}")
-def read_print(list_id: int, secret: str, db: Db) -> HTMLResponse:
+def read_print(list_id: int, secret: str, db: Db) -> Response:
     row = db.scalar(
         select(List)
         .where(List.id == list_id)
@@ -125,8 +124,12 @@ def read_print(list_id: int, secret: str, db: Db) -> HTMLResponse:
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Liste nicht gefunden")
     if not _secret_matches(secret, print_secret(list_id)):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "ungültiger Link")
-    return HTMLResponse(render_print_html(row))
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Ungültiger Link")
+    return Response(
+        content=render_print_pdf(row),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="liste-{list_id}.pdf"'},
+    )
 
 
 @router.post("/list/{list_id}")
@@ -136,7 +139,7 @@ def add_item(
     owned_list(db, user.id, list_id)
     _lock_list(db, list_id)
     if _active_count(db, list_id) >= settings.max_items_per_list:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "keine Artikel mehr frei")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Keine Artikel mehr frei")
 
     db.add(
         Item(
@@ -162,12 +165,12 @@ def set_item_deleted(
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artikel nicht gefunden")
     if row.list.user_id != user.id:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "nur eigene Listen")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Nur eigene Listen")
     _reject_sold(row)
     if data.deleted is False and row.deleted:
         _lock_list(db, row.list_id)
         if _active_count(db, row.list_id) >= settings.max_items_per_list:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "keine Artikel mehr frei")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Keine Artikel mehr frei")
     row.deleted = data.deleted
     list_id = row.list_id
     db.commit()

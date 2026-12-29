@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_from: str | None = None
 
+    acme_secret: str | None = None
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
