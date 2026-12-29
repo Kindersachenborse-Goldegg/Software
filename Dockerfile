@@ -14,7 +14,7 @@ RUN npm run build
 FROM alpine:3.24
 
 RUN apk update
-RUN apk add nginx uv
+RUN apk add nginx uv pango harfbuzz-subset fontconfig font-dejavu tzdata
 
 RUN adduser -D -g 'www' www
 

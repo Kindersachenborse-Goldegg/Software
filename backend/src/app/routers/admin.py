@@ -51,7 +51,7 @@ def get_audit(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ) -> list[AuditRead]:
     if user.role != "admin":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "nur für admins")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Nur für Admins")
     rows = db.execute(
         select(AuditEvent, User.username)
         .outerjoin(User, User.id == AuditEvent.actor_id)
@@ -80,7 +80,7 @@ def _as_decimal(value: object) -> Decimal:
 @router.get("/settlements")
 def get_settlements(user: AdminUser, db: Db) -> list[SettlementRead]:
     if user.role != "admin":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "nur für admins")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Nur für Admins")
     sellers = db.scalars(
         select(User).where(User.role == "seller").order_by(User.id)
     ).all()

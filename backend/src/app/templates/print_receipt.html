@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Rechnung #{{ sale.id }}</title>
+  <style>
+    body { font-family: sans-serif; color: #111; max-width: 600px; }
+    .meta { margin: 0 0 16px; line-height: 1.5; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 16px; }
+    td, th { border: 1px solid #222; padding: 4px 8px; text-align: left; }
+    .num { text-align: right; white-space: nowrap; }
+    .totals { width: 100%; border-collapse: collapse; }
+    .totals td { border: none; padding: 4px 8px; }
+    .totals tr.due td { border-top: 2px solid #222; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Rechnung #{{ sale.id }}</h1>
+  <p class="meta">
+    Datum: {{ date }}
+    {% if sale.note %}<br>Notiz: {{ sale.note }}{% endif %}
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Nr</th>
+        <th>Artikel</th>
+        <th>Größe</th>
+        <th class="num">Preis</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{ item.position }}</td>
+        <td>{{ item.name }}</td>
+        <td>{{ item.size }}</td>
+        <td class="num">{{ "%.2f"|format(item.price) }} €</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="totals">
+    <tbody>
+      {% if vouchers %}
+      <tr>
+        <td>Zwischensumme</td>
+        <td class="num">{{ "%.2f"|format(sale.total) }} €</td>
+      </tr>
+      {% for voucher in vouchers %}
+      <tr>
+        <td>Gutschein {{ voucher.code }}</td>
+        <td class="num">-{{ "%.2f"|format(voucher.value) }} €</td>
+      </tr>
+      {% endfor %}
+      {% endif %}
+      <tr class="due">
+        <td>Gesamt</td>
+        <td class="num">{{ "%.2f"|format(due) }} €</td>
+      </tr>
+    </tbody>
+  </table>
+</body>
+</html>

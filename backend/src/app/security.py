@@ -93,7 +93,7 @@ def get_current_user(
 ) -> User:
     unauthorized = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="nicht eingeloggt",
+        detail="Nicht angemeldet",
         headers={"WWW-Authenticate": "Bearer"},
     )
     if credentials is None:
@@ -109,7 +109,7 @@ def get_current_user(
 def require_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
     if user.role != "admin":
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="nur für admins"
+            status_code=status.HTTP_403_FORBIDDEN, detail="Nur für Admins"
         )
     return user
 
@@ -117,7 +117,7 @@ def require_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
 def require_seller(user: Annotated[User, Depends(get_current_user)]) -> User:
     if user.role != "seller":
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="nur für verkäufer"
+            status_code=status.HTTP_403_FORBIDDEN, detail="Nur für Verkäufer"
         )
     return user
 
@@ -125,7 +125,7 @@ def require_seller(user: Annotated[User, Depends(get_current_user)]) -> User:
 def require_internal(user: Annotated[User, Depends(get_current_user)]) -> User:
     if user.role != "internal":
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="nur für mitarbeiter"
+            status_code=status.HTTP_403_FORBIDDEN, detail="Nur für Mitarbeiter"
         )
     return user
 

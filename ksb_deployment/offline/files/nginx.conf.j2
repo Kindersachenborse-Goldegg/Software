@@ -35,6 +35,10 @@ http {
             proxy_pass http://localhost:8000/api/;
         }
 
+        location /.well-known/acme-challenge/ {
+            proxy_pass http://localhost:8000/.well-known/acme-challenge/;
+        }
+
         location / {
             root   /var/www/html;
             index  index.html index.htm;

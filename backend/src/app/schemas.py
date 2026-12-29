@@ -223,13 +223,23 @@ class ImportItem(CamelModel):
     barcode: int = Field(gt=0)
 
 
-class InternalList(CamelModel):
-    name: str
+class InternalListSummary(CamelModel):
     id: int
+    user_id: int
+    name: str
+    max_item_count: int
     item_count: int
     imported_count: int
-    max_item_count: int
+    returned_count: int
+    sold_count: int
+
+
+class InternalList(InternalListSummary):
     user: UserRead
+
+
+class InternalSeller(UserRead):
+    lists: list[InternalListSummary]
 
 
 class ReceiptRef(CamelModel):
@@ -238,7 +248,7 @@ class ReceiptRef(CamelModel):
     total: Money
 
 
-class InternalItem(CamelModel):
+class InternalListItem(CamelModel):
     name: str
     size: str
     price: Price
@@ -247,8 +257,19 @@ class InternalItem(CamelModel):
     returned: bool
     barcode: int
     position_in_list: int
-    list: InternalList
     receipt: ReceiptRef | None = None
+
+
+class InternalItem(InternalListItem):
+    list: InternalList
+
+
+class InternalListDetail(CamelModel):
+    id: int
+    user_id: int
+    name: str
+    max_item_count: int
+    items: list[InternalListItem]
 
 
 class ReceiptVoucher(CamelModel):
@@ -264,17 +285,17 @@ class ScanBarcode(CamelModel):
     @classmethod
     def normalize_barcode(cls, value: object) -> str:
         if isinstance(value, bool):
-            raise TypeError("Barcode ungültig")
+            raise TypeError("Ungültiger Barcode")
         if isinstance(value, int):
             if value <= 0:
-                raise ValueError("Barcode ungültig")
+                raise ValueError("Ungültiger Barcode")
             return str(value)
         if isinstance(value, str):
             cleaned = value.strip().upper()
             if not cleaned:
-                raise ValueError("Barcode ungültig")
+                raise ValueError("Ungültiger Barcode")
             return cleaned
-        raise ValueError("Barcode ungültig")
+        raise ValueError("Ungültiger Barcode")
 
 
 class SaleNoteUpdate(CamelModel):
@@ -294,3 +315,7 @@ class ReceiptRead(CamelModel):
     due: SignedMoney
     items: list[InternalItem]
     vouchers: list[ReceiptVoucher]
+
+
+class AcmeChallengeCreate(BaseModel):
+    challenge: str = Field(min_length=1, max_length=512)

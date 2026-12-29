@@ -109,7 +109,7 @@ def test_sale_create_scan_and_note(client: TestClient, db: Session):
 
 @pytest.mark.parametrize(
     "setup,expected",
-    [("missing", 404), ("deleted", 409), ("plain", 409), ("sold", 409)],
+    [("missing", 404), ("deleted", 409), ("plain", 409), ("sold", 410)],
 )
 def test_sale_rejects_items_that_cannot_be_sold(
     client: TestClient, db: Session, setup: str, expected: int
@@ -245,7 +245,7 @@ def test_two_registers_cannot_sell_the_same_item():
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             codes = sorted(pool.map(once, sale_ids))
-        assert codes == [200, 409]
+        assert codes == [200, 410]
         db.expire_all()
         stored = db.scalar(select(Item).where(Item.barcode == "2000000000022"))
         assert stored is not None and stored.sold_at is not None
